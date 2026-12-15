@@ -8,6 +8,7 @@ import {
 } from "react-router-dom";
 import Communication from "./pages/communication/Communication";
 import AppLoading from "./components/loading/AppLoading";
+import AdminConsole from "./pages/admin/AdminConsole";
 import {
   LayoutDashboard,
   Package,
@@ -32,7 +33,7 @@ const menus = [
   { path: "/warehouse", name: "Warehouse", icon: Warehouse },
   { path: "/accounting", name: "Accounting", icon: Wallet },
   { path: "/hr", name: "Human Resources", icon: Users },
-  { path: "/sales", name: "Sales", icon: ShoppingCart },
+  { path: "/sales", name: "CRM", icon: ShoppingCart },
   { path: "/purchasing", name: "Purchasing", icon: Truck },
   { path: "/email", name: "Email", icon: Mail },
   { path: "/communication", name: "Communication", icon: MessageSquare },
@@ -240,6 +241,16 @@ function ERPLayout() {
   if (location.pathname === "/communication") {
     return <Communication />;
   }
+  if (location.pathname === "/communication") {
+  return <Communication />;
+}
+
+if (
+  location.pathname === "/administration" ||
+  location.pathname === "/admin"
+) {
+  return <AdminConsole />;
+}
 
   // ใช้ return และโค้ด ERP Layout เดิมต่อจากตรงนี้
 

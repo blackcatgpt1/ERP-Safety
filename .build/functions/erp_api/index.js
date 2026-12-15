@@ -1,5 +1,8 @@
 'use strict';
 
+const adminRoutes = require("./routes/adminRoutes");
+const authController = require("./controllers/authController");
+
 const productController = require('./controllers/productController');
 
 module.exports = async (req, res) => {
@@ -38,6 +41,17 @@ module.exports = async (req, res) => {
     if (req.method === 'GET' && path === '/products') {
         return productController.getProducts(req, res);
     }
+
+    if (
+    req.method === "GET" &&
+    path === "/auth/me"
+) {
+    return authController.getCurrentUser(req, res);
+}
+
+    if (await adminRoutes(req, res, path)) {
+    return;
+}
 
     return sendJSON(404, {
         success: false,

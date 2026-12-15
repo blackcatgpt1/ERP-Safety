@@ -1,0 +1,41 @@
+# Dependencies
+node_modules/
+
+# Build
+.build/
+dist/
+build/
+coverage/
+
+# Zoho Catalyst
+.catalyst/
+.catalystrc
+catalyst-debug.log
+catalyst-debug.log.*
+catalyst-inputs.json
+
+# Environment Variables
+.env
+.env.*
+!.env.example
+
+# Credentials
+credentials.json
+secrets.json
+*.pem
+*.key
+
+# Logs
+*.log
+npm-debug.log*
+
+# Backup
+*.bak
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db

@@ -1,0 +1,16 @@
+{
+  "functions": {
+    "targets": [
+      "safetyshoes_function",
+      "erp_api"
+    ],
+    "ignore": [],
+    "source": "functions"
+  },
+  "slate": [
+    {
+      "name": "safety",
+      "source": "C:\\Users\\blkca\\Downloads\\Demo ERP\\safety"
+    }
+  ]
+}

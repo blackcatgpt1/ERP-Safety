@@ -1,0 +1,14 @@
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: Arial, Tahoma, sans-serif;
+    background: #f4f6fa;
+}
+
+#root {
+    width: 100%;
+    min-height: 100vh;
+}

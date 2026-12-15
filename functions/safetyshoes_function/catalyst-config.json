@@ -1,0 +1,25 @@
+{
+	"deployment": {
+		"name": "safetyshoes_function",
+		"stack": "node24",
+		"type": "integration",
+		"env_variables": {},
+		"integration_config": [
+			{
+				"service": "ZohoCliq",
+				"handlers": {
+					"bot_handler": "handlers\\bot-handler.js",
+					"command_handler": "handlers\\command-handler.js",
+					"messageaction_handler": "handlers\\message-action-handler.js",
+					"widget_handler": "handlers\\widget-handler.js",
+					"function_handler": "handlers\\function-handler.js",
+					"extension_handler": "handlers\\extension-handler.js",
+					"link_preview_handler": "handlers\\link-preview-handler.js"
+				}
+			}
+		]
+	},
+	"execution": {
+		"main": "index.js"
+	}
+}

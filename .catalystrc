@@ -1,0 +1,30 @@
+{
+  "defaults": {
+    "project": 1,
+    "env": 1
+  },
+  "actives": {
+    "project": 1,
+    "env": 1
+  },
+  "projects": [
+    {
+      "idx": 1,
+      "id": "23954000000028001",
+      "name": "safetyshoes",
+      "domain": {
+        "id": "10142023676",
+        "name": "safetyshoes-852253425.development"
+      },
+      "timezone": "Asia/Bangkok",
+      "env": [
+        {
+          "idx": 1,
+          "id": "852253425",
+          "name": "Development",
+          "type": 3
+        }
+      ]
+    }
+  ]
+}

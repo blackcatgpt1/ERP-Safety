@@ -1,0 +1,46 @@
+'use strict';
+
+const productController = require('./controllers/productController');
+
+module.exports = async (req, res) => {
+
+    const path = new URL(
+        req.url,
+        'http://localhost'
+    ).pathname;
+
+    const sendJSON = (statusCode, data) => {
+        res.writeHead(statusCode, {
+            'Content-Type': 'application/json; charset=utf-8'
+        });
+
+        res.end(JSON.stringify(data));
+    };
+
+    if (req.method === 'GET' && path === '/') {
+        return sendJSON(200, {
+            success: true,
+            application: 'Safety ERP',
+            version: '1.0.0',
+            status: 'online',
+            message: 'ERP Backend API is running'
+        });
+    }
+
+    if (req.method === 'GET' && path === '/health') {
+        return sendJSON(200, {
+            success: true,
+            status: 'healthy',
+            runtime: process.version
+        });
+    }
+
+    if (req.method === 'GET' && path === '/products') {
+        return productController.getProducts(req, res);
+    }
+
+    return sendJSON(404, {
+        success: false,
+        message: 'API endpoint not found'
+    });
+};

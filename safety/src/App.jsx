@@ -10,6 +10,10 @@ import Communication from "./pages/communication/Communication";
 import AppLoading from "./components/loading/AppLoading";
 import AdminConsole from "./pages/admin/AdminConsole";
 import CRM from "./pages/crm/CRM";
+import Login from "./pages/auth/Login";
+import { AuthProvider } from "./contexts/AuthContext";
+import ProtectedRoute from "./components/ProtectedRoute";
+import UserProfile from "./components/profile/UserProfile";
 import {
   LayoutDashboard,
   Package,
@@ -283,9 +287,20 @@ function ERPLayout() {
 
       <div className="workspace">
         <header className="topbar">
-          <strong>Safety ERP System</strong>
-          <span>Development Environment</span>
-        </header>
+
+  <strong>Safety ERP System</strong>
+
+  <div className="erp-topbar-right">
+
+    <span className="erp-environment-label">
+      Development Environment
+    </span>
+
+    <UserProfile />
+
+  </div>
+
+</header>
 
         <main className="main-content">
           <Routes>
@@ -319,7 +334,27 @@ function ERPLayout() {
 function App() {
   return (
     <BrowserRouter>
-      <ERPLayout />
+      <AuthProvider>
+        <Routes>
+
+          {/* Login Page */}
+          <Route
+            path="/login"
+            element={<Login />}
+          />
+
+          {/* Protected ERP Application */}
+          <Route
+            path="/*"
+            element={
+              <ProtectedRoute>
+                <ERPLayout />
+              </ProtectedRoute>
+            }
+          />
+
+        </Routes>
+      </AuthProvider>
     </BrowserRouter>
   );
 }

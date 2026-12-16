@@ -198,3 +198,21 @@ th {
         grid-template-columns: 1fr;
     }
 }
+
+.erp-topbar-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 20px;
+}
+
+.erp-environment-label {
+  font-size: 12px;
+  color: #64748b;
+}
+
+@media (max-width: 768px) {
+  .erp-environment-label {
+    display: none;
+  }
+}

@@ -2,8 +2,9 @@
 
 const adminRoutes = require("./routes/adminRoutes");
 const authController = require("./controllers/authController");
-
+const crmRoutes = require("./routes/crmRoutes");
 const productController = require('./controllers/productController');
+const localAuthRoutes = require("./routes/localAuthRoutes");
 
 module.exports = async (req, res) => {
 
@@ -49,7 +50,15 @@ module.exports = async (req, res) => {
     return authController.getCurrentUser(req, res);
 }
 
-    if (await adminRoutes(req, res, path)) {
+    if (await localAuthRoutes(req, res, path)) {
+    return;
+}
+
+if (await adminRoutes(req, res, path)) {
+    return;
+}
+
+if (await crmRoutes(req, res, path)) {
     return;
 }
 

@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 
 import Overview from "./overview/Overview";
+import Leads from "./leads/Leads";
 import "./CRM.css";
 
 const modules = [
@@ -63,13 +64,9 @@ function ModulePage({ module }) {
 
         <h3>{module.label} Management</h3>
 
-        <p>
-          โมดูลนี้อยู่ระหว่างพัฒนาและเชื่อมต่อ PostgreSQL API
-        </p>
+        <p>โมดูลนี้อยู่ระหว่างพัฒนาและเชื่อมต่อ PostgreSQL API</p>
 
-        <span className="crm-development-badge">
-          Under Development
-        </span>
+        <span className="crm-development-badge">Under Development</span>
       </div>
     </section>
   );
@@ -83,29 +80,23 @@ export default function CRM() {
   const [refreshKey, setRefreshKey] = useState(0);
 
   const currentModule =
-    modules.find(
-      (module) =>
-        location.pathname === `/sales/${module.id}`
-    ) || modules[0];
+    modules.find((module) => location.pathname === `/sales/${module.id}`) ||
+    modules[0];
 
   const filteredModules = modules.filter((module) =>
-    module.label.toLowerCase().includes(search.toLowerCase())
+    module.label.toLowerCase().includes(search.toLowerCase()),
   );
 
   return (
     <div
-      className={`crm-application ${
-        collapsed ? "crm-sidebar-collapsed" : ""
-      }`}
+      className={`crm-application ${collapsed ? "crm-sidebar-collapsed" : ""}`}
     >
       {/* =========================
           CRM SIDEBAR
       ========================= */}
 
       <aside className="crm-app-sidebar">
-
         <div className="crm-app-brand">
-
           <div className="crm-app-logo">
             <Handshake size={25} />
           </div>
@@ -114,7 +105,6 @@ export default function CRM() {
             <h2>Safety CRM</h2>
             <small>Customer Management</small>
           </div>
-
         </div>
 
         <button
@@ -136,26 +126,19 @@ export default function CRM() {
         </button>
 
         <div className="crm-sidebar-search">
-
           <Search size={17} />
 
           <input
             type="search"
             placeholder="ค้นหาเมนู..."
             value={search}
-            onChange={(event) =>
-              setSearch(event.target.value)
-            }
+            onChange={(event) => setSearch(event.target.value)}
           />
-
         </div>
 
-        <div className="crm-menu-label">
-          CRM WORKSPACE
-        </div>
+        <div className="crm-menu-label">CRM WORKSPACE</div>
 
         <nav className="crm-app-menu">
-
           {filteredModules.map((module) => {
             const Icon = module.icon;
 
@@ -166,45 +149,29 @@ export default function CRM() {
                 title={module.label}
                 end
                 className={({ isActive }) =>
-                  `crm-app-link ${
-                    isActive ? "active" : ""
-                  }`
+                  `crm-app-link ${isActive ? "active" : ""}`
                 }
               >
-
                 <Icon size={19} />
 
                 <span>{module.label}</span>
-
               </NavLink>
             );
           })}
 
           {filteredModules.length === 0 && (
-            <p className="crm-no-menu">
-              ไม่พบเมนู
-            </p>
+            <p className="crm-no-menu">ไม่พบเมนู</p>
           )}
-
         </nav>
 
         <div className="crm-sidebar-footer">
-
-          <Link
-            to="/"
-            className="crm-back-link"
-            title="กลับ Safety ERP"
-          >
+          <Link to="/" className="crm-back-link" title="กลับ Safety ERP">
             <ArrowLeft size={19} />
             <span>กลับ Safety ERP</span>
           </Link>
 
-          <div className="crm-sidebar-version">
-            Safety ERP CRM v1.0
-          </div>
-
+          <div className="crm-sidebar-version">Safety ERP CRM v1.0</div>
         </div>
-
       </aside>
 
       {/* =========================
@@ -212,13 +179,10 @@ export default function CRM() {
       ========================= */}
 
       <div className="crm-app-workspace">
-
         {/* Topbar */}
 
         <header className="crm-app-topbar">
-
           <div className="crm-breadcrumb">
-
             <Link to="/">Safety ERP</Link>
 
             <ChevronRight size={15} />
@@ -228,11 +192,9 @@ export default function CRM() {
             <ChevronRight size={15} />
 
             <strong>{currentModule.label}</strong>
-
           </div>
 
           <div className="crm-topbar-actions">
-
             <span className="crm-environment">
               <span className="crm-status-dot" />
               Development
@@ -243,9 +205,7 @@ export default function CRM() {
               className="crm-icon-button"
               title="Refresh"
               aria-label="Refresh"
-              onClick={() =>
-                setRefreshKey((value) => value + 1)
-              }
+              onClick={() => setRefreshKey((value) => value + 1)}
             >
               <RefreshCw size={18} />
             </button>
@@ -263,63 +223,40 @@ export default function CRM() {
             <div className="crm-user-avatar" title="User">
               <UserCircle size={27} />
             </div>
-
           </div>
-
         </header>
 
         {/* Main Content */}
 
-        <main
-          className="crm-page crm-app-main"
-          key={refreshKey}
-        >
-
+        <main className="crm-page crm-app-main" key={refreshKey}>
           <Routes>
-
             <Route
               path="/sales"
-              element={
-                <Navigate
-                  to="/sales/overview"
-                  replace
-                />
-              }
+              element={<Navigate to="/sales/overview" replace />}
             />
 
-            <Route
-              path="/sales/overview"
-              element={<Overview />}
-            />
+            <Route path="/sales/overview" element={<Overview />} />
+            <Route path="/sales/leads" element={<Leads />} />
 
             {modules
-              .filter((module) => module.id !== "overview")
+              .filter(
+                (module) => module.id !== "overview" && module.id !== "leads",
+              )
               .map((module) => (
                 <Route
                   key={module.id}
                   path={`/sales/${module.id}`}
-                  element={
-                    <ModulePage module={module} />
-                  }
+                  element={<ModulePage module={module} />}
                 />
               ))}
 
             <Route
               path="*"
-              element={
-                <Navigate
-                  to="/sales/overview"
-                  replace
-                />
-              }
+              element={<Navigate to="/sales/overview" replace />}
             />
-
           </Routes>
-
         </main>
-
       </div>
-
     </div>
   );
 }

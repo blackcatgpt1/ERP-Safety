@@ -9,6 +9,7 @@ import {
 import Communication from "./pages/communication/Communication";
 import AppLoading from "./components/loading/AppLoading";
 import AdminConsole from "./pages/admin/AdminConsole";
+import CRM from "./pages/crm/CRM";
 import {
   LayoutDashboard,
   Package,
@@ -241,22 +242,22 @@ function ERPLayout() {
   if (location.pathname === "/communication") {
     return <Communication />;
   }
-  if (location.pathname === "/communication") {
-  return <Communication />;
+
+  if (
+  location.pathname === "/sales" ||
+  location.pathname.startsWith("/sales/")
+) {
+  return <CRM />;
 }
 
-if (
-  location.pathname === "/administration" ||
-  location.pathname === "/admin"
-) {
-  return <AdminConsole />;
-}
+  if (
+    location.pathname === "/administration" ||
+    location.pathname === "/admin"
+  ) {
+    return <AdminConsole />;
+  }
 
   // ใช้ return และโค้ด ERP Layout เดิมต่อจากตรงนี้
-
-  if (location.pathname === "/communication") {
-    return <Communication />;
-  }
 
   return (
     <div className="erp-layout">
@@ -291,10 +292,14 @@ if (
             <Route path="/" element={<Dashboard />} />
 
             <Route path="/inventory" element={<Inventory />} />
+            <Route path="/sales" element={<CRM />} />
 
             {menus
               .slice(2)
-              .filter((menu) => menu.path !== "/communication")
+              .filter(
+                (menu) =>
+                  menu.path !== "/communication" && menu.path !== "/sales",
+              )
               .map((menu) => (
                 <Route
                   key={menu.path}

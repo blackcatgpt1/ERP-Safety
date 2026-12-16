@@ -6,6 +6,8 @@
 	"dependencies": {
 		"@zcatalyst/auth": "latest",
 		"@zcatalyst/cache": "latest",
+		"dotenv": "^18.0.10",
+		"pg": "^8.23.1",
 		"zcatalyst-sdk-node": "^3.4.0"
 	}
 }

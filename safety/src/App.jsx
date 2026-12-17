@@ -1,3 +1,4 @@
+﻿import Register from "./pages/auth/Register";
 import {
   BrowserRouter,
   Routes,
@@ -343,6 +344,11 @@ function App() {
             element={<Login />}
           />
 
+          {/* Register Page */}
+          <Route
+            path="/register"
+            element={<Register />}
+          />
           {/* Protected ERP Application */}
           <Route
             path="/*"
@@ -360,3 +366,4 @@ function App() {
 }
 
 export default App;
+

@@ -1,4 +1,4 @@
-'use strict';
+﻿'use strict';
 
 const adminRoutes = require("./routes/adminRoutes");
 const authController = require("./controllers/authController");

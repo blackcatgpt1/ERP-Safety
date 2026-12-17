@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
+﻿import { useState } from "react";
+import { Link, Navigate, useNavigate } from "react-router-dom";
 import {
   ShieldCheck,
   UserRound,
@@ -281,6 +281,10 @@ export default function Login() {
             Protected by secure authentication
           </div>
 
+          <div className="erp-login-register-link">
+            ยังไม่มีบัญชี?
+            <Link to="/register">สมัครสมาชิก</Link>
+          </div>
           <div className="erp-login-support">
             ต้องการความช่วยเหลือ? กรุณาติดต่อผู้ดูแลระบบ
           </div>

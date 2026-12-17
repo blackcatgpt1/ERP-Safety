@@ -1,0 +1,2356 @@
+﻿
+
+========================================
+FILE: safety\src\App.jsx
+========================================
+import {
+  BrowserRouter,
+  Routes,
+  Route,
+  Navigate,
+  NavLink,
+  useLocation,
+} from "react-router-dom";
+import Communication from "./pages/communication/Communication";
+import AppLoading from "./components/loading/AppLoading";
+import AdminConsole from "./pages/admin/AdminConsole";
+import CRM from "./pages/crm/CRM";
+import Login from "./pages/auth/Login";
+import { AuthProvider } from "./contexts/AuthContext";
+import ProtectedRoute from "./components/ProtectedRoute";
+import UserProfile from "./components/profile/UserProfile";
+import {
+  LayoutDashboard,
+  Package,
+  Warehouse,
+  Wallet,
+  Users,
+  ShoppingCart,
+  Truck,
+  Mail,
+  MessageSquare,
+  ShieldCheck,
+  ChartColumn,
+  Settings,
+} from "lucide-react";
+
+import { useEffect, useState } from "react";
+import "./App.css";
+
+const menus = [
+  { path: "/", name: "Dashboard", icon: LayoutDashboard },
+  { path: "/inventory", name: "Inventory", icon: Package },
+  { path: "/warehouse", name: "Warehouse", icon: Warehouse },
+  { path: "/accounting", name: "Accounting", icon: Wallet },
+  { path: "/hr", name: "Human Resources", icon: Users },
+  { path: "/sales", name: "CRM", icon: ShoppingCart },
+  { path: "/purchasing", name: "Purchasing", icon: Truck },
+  { path: "/email", name: "Email", icon: Mail },
+  { path: "/communication", name: "Communication", icon: MessageSquare },
+  { path: "/administration", name: "Administration", icon: ShieldCheck },
+  { path: "/reports", name: "Reports", icon: ChartColumn },
+  { path: "/settings", name: "Settings", icon: Settings },
+];
+
+function Dashboard() {
+  const [status, setStatus] = useState("Connecting...");
+  const [products, setProducts] = useState(null);
+
+  useEffect(() => {
+    fetch("/server/erp_api/")
+      .then((res) => {
+        if (!res.ok) throw new Error();
+        return res.json();
+      })
+      .then((data) => {
+        setStatus(data.success ? "Connected" : "Disconnected");
+      })
+      .catch(() => setStatus("Disconnected"));
+
+    fetch("/server/erp_api/products")
+      .then((res) => {
+        if (!res.ok) throw new Error();
+        return res.json();
+      })
+      .then((data) => {
+        if (!data.success) throw new Error();
+        setProducts(data.data);
+      })
+      .catch(() => setProducts(null));
+  }, []);
+
+  return (
+    <>
+      <h1>Dashboard</h1>
+      <p className="subtitle">ภาพรวมระบบบริหารจัดการองค์กร</p>
+
+      <div className="stats-grid">
+        <div className="stat-card">
+          <span>Backend Status</span>
+          <h2>{status}</h2>
+        </div>
+
+        <div className="stat-card">
+          <span>รายการสินค้า</span>
+          <h2>{products ? products.length : "-"}</h2>
+        </div>
+
+        <div className="stat-card">
+          <span>สินค้าคงเหลือ</span>
+          <h2>
+            {products
+              ? products.reduce(
+                  (sum, item) => sum + Number(item.StockQuantity || 0),
+                  0,
+                )
+              : "-"}
+          </h2>
+        </div>
+
+        <div className="stat-card">
+          <span>สินค้าใกล้หมด</span>
+          <h2>
+            {products
+              ? products.filter(
+                  (item) =>
+                    Number(item.StockQuantity) <=
+                    Number(item.MinimumStock || 0),
+                ).length
+              : "-"}
+          </h2>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function Inventory() {
+  const [products, setProducts] = useState([]);
+  const [search, setSearch] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  async function loadProducts() {
+    setLoading(true);
+    setError("");
+
+    try {
+      const response = await fetch("/server/erp_api/products");
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Cannot load products");
+      }
+
+      setProducts(result.data);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadProducts();
+  }, []);
+
+  const filtered = products.filter((product) =>
+    `${product.SKU} ${product.ProductName} ${product.Category}`
+      .toLowerCase()
+      .includes(search.toLowerCase()),
+  );
+
+  return (
+    <>
+      <h1>Inventory Management</h1>
+      <p className="subtitle">ระบบจัดการสินค้าและสต็อก</p>
+
+      <div className="panel">
+        <div className="toolbar">
+          <input
+            placeholder="ค้นหา SKU หรือชื่อสินค้า..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+
+          <button onClick={loadProducts}>Refresh</button>
+        </div>
+
+        {loading && <p>Loading...</p>}
+        {error && <p className="error">{error}</p>}
+
+        <div className="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>SKU</th>
+                <th>ชื่อสินค้า</th>
+                <th>หมวดหมู่</th>
+                <th>แบรนด์</th>
+                <th>ราคาทุน</th>
+                <th>ราคาขาย</th>
+                <th>คงเหลือ</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              {filtered.map((product) => (
+                <tr key={product.ROWID}>
+                  <td>{product.SKU}</td>
+                  <td>{product.ProductName}</td>
+                  <td>{product.Category}</td>
+                  <td>{product.Brand}</td>
+                  <td>{product.CostPrice}</td>
+                  <td>{product.SellingPrice}</td>
+                  <td>{product.StockQuantity}</td>
+                </tr>
+              ))}
+
+              {!loading && filtered.length === 0 && (
+                <tr>
+                  <td colSpan="7">ไม่พบข้อมูลสินค้า</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function ModulePage({ name }) {
+  return (
+    <>
+      <h1>{name}</h1>
+      <div className="panel">
+        <h3>{name} Management</h3>
+        <p>โมดูลนี้ยังไม่ได้เชื่อมต่อฐานข้อมูลและ API</p>
+      </div>
+    </>
+  );
+}
+
+function ERPLayout() {
+  const location = useLocation();
+
+  const [loadedPath, setLoadedPath] = useState(null);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setLoadedPath(location.pathname);
+    }, 700);
+
+    return () => clearTimeout(timer);
+  }, [location.pathname]);
+
+  if (loadedPath !== location.pathname) {
+    return <AppLoading pathname={location.pathname} />;
+  }
+
+  if (location.pathname === "/communication") {
+    return <Communication />;
+  }
+
+  if (
+  location.pathname === "/sales" ||
+  location.pathname.startsWith("/sales/")
+) {
+  return <CRM />;
+}
+
+  if (
+    location.pathname === "/administration" ||
+    location.pathname === "/admin"
+  ) {
+    return <AdminConsole />;
+  }
+
+  // ใช้ return และโค้ด ERP Layout เดิมต่อจากตรงนี้
+
+  return (
+    <div className="erp-layout">
+      <aside className="sidebar">
+        <div className="brand">
+          <h2>Safety ERP</h2>
+          <small>Enterprise System</small>
+        </div>
+
+        <nav>
+          {menus.map((menu) => {
+            const Icon = menu.icon;
+
+            return (
+              <NavLink key={menu.path} to={menu.path} end={menu.path === "/"}>
+                <Icon size={19} />
+                <span>{menu.name}</span>
+              </NavLink>
+            );
+          })}
+        </nav>
+      </aside>
+
+      <div className="workspace">
+        <header className="topbar">
+
+  <strong>Safety ERP System</strong>
+
+  <div className="erp-topbar-right">
+
+    <span className="erp-environment-label">
+      Development Environment
+    </span>
+
+    <UserProfile />
+
+  </div>
+
+</header>
+
+        <main className="main-content">
+          <Routes>
+            <Route path="/" element={<Dashboard />} />
+
+            <Route path="/inventory" element={<Inventory />} />
+            <Route path="/sales" element={<CRM />} />
+
+            {menus
+              .slice(2)
+              .filter(
+                (menu) =>
+                  menu.path !== "/communication" && menu.path !== "/sales",
+              )
+              .map((menu) => (
+                <Route
+                  key={menu.path}
+                  path={menu.path}
+                  element={<ModulePage name={menu.name} />}
+                />
+              ))}
+
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </main>
+      </div>
+    </div>
+  );
+}
+
+function App() {
+  return (
+    <BrowserRouter>
+      <AuthProvider>
+        <Routes>
+
+          {/* Login Page */}
+          <Route
+            path="/login"
+            element={<Login />}
+          />
+
+          {/* Protected ERP Application */}
+          <Route
+            path="/*"
+            element={
+              <ProtectedRoute>
+                <ERPLayout />
+              </ProtectedRoute>
+            }
+          />
+
+        </Routes>
+      </AuthProvider>
+    </BrowserRouter>
+  );
+}
+
+export default App;
+
+
+
+========================================
+FILE: safety\src\contexts\AuthContext.jsx
+========================================
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
+
+import localAuthApi from "../services/localAuthApi";
+
+const AuthContext = createContext(null);
+
+export function AuthProvider({ children }) {
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [sessionError, setSessionError] = useState("");
+
+  const isAuthenticated = Boolean(user);
+  const isSuperAdmin = user?.isSuperAdmin === true;
+
+  async function checkSession() {
+    setLoading(true);
+    setSessionError("");
+
+    try {
+      const result = await localAuthApi.me();
+      setUser(result.user);
+    } catch (error) {
+      setUser(null);
+
+      if (error.status !== 401) {
+        setSessionError(
+          "ไม่สามารถตรวจสอบการเข้าสู่ระบบได้"
+        );
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    checkSession();
+  }, []);
+
+  async function login(identifier, password) {
+    await localAuthApi.login(identifier, password);
+
+    const session = await localAuthApi.me();
+
+    setUser(session.user);
+    setSessionError("");
+
+    return session.user;
+  }
+
+  async function logout() {
+    await localAuthApi.logout();
+
+    setUser(null);
+    setSessionError("");
+  }
+
+  function hasPermission(permission) {
+    if (!user) return false;
+
+    if (user.isSuperAdmin === true) {
+      return true;
+    }
+
+    return user.permissions?.includes(permission) || false;
+  }
+
+  function hasRole(roleCode) {
+    return (
+      user?.roles?.some(
+        (role) => role.role_code === roleCode
+      ) || false
+    );
+  }
+
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        loading,
+        sessionError,
+        isAuthenticated,
+        isSuperAdmin,
+        login,
+        logout,
+        checkSession,
+        hasPermission,
+        hasRole,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export function useAuth() {
+  const context = useContext(AuthContext);
+
+  if (!context) {
+    throw new Error(
+      "useAuth must be used inside AuthProvider"
+    );
+  }
+
+  return context;
+}
+
+export default AuthContext;
+
+
+========================================
+FILE: safety\src\services\localAuthApi.js
+========================================
+const BASE_URL = "/server/erp_api/auth/local";
+
+async function request(endpoint, options = {}) {
+  const response = await fetch(`${BASE_URL}${endpoint}`, {
+    ...options,
+    credentials: "include",
+    cache: "no-store",
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+  const result = await response.json().catch(() => null);
+
+  if (!response.ok || !result?.success) {
+    const error = new Error(
+      result?.message || "Authentication failed"
+    );
+
+    error.status = response.status;
+
+    throw error;
+  }
+
+  return result.data;
+}
+
+export const localAuthApi = {
+  login(identifier, password) {
+    return request("/login", {
+      method: "POST",
+      body: JSON.stringify({
+        identifier,
+        password,
+      }),
+    });
+  },
+
+  logout() {
+    return request("/logout", {
+      method: "POST",
+    });
+  },
+
+  me() {
+    return request("/me", {
+      method: "GET",
+    });
+  },
+
+  getPermissions() {
+    return request("/permissions", {
+      method: "GET",
+    });
+  },
+};
+
+export default localAuthApi;
+
+
+========================================
+FILE: safety\src\pages\auth\Login.jsx
+========================================
+import { useState } from "react";
+import { Navigate, useNavigate } from "react-router-dom";
+import {
+  ShieldCheck,
+  UserRound,
+  LockKeyhole,
+  Eye,
+  EyeOff,
+  ArrowRight,
+  LoaderCircle,
+  AlertCircle,
+  LayoutDashboard,
+  Users,
+  Package,
+  ChartColumn,
+  MessageSquare,
+} from "lucide-react";
+
+import { useAuth } from "../../contexts/AuthContext";
+import "./Login.css";
+
+const features = [
+  {
+    icon: LayoutDashboard,
+    title: "Enterprise Management",
+    description: "บริหารจัดการองค์กรจากระบบเดียว",
+  },
+  {
+    icon: Users,
+    title: "Customer Relationship",
+    description: "จัดการลูกค้าและโอกาสทางการขาย",
+  },
+  {
+    icon: Package,
+    title: "Inventory Management",
+    description: "บริหารสินค้าและคลังสินค้า",
+  },
+  {
+    icon: ChartColumn,
+    title: "Business Analytics",
+    description: "วิเคราะห์ข้อมูลและรายงานธุรกิจ",
+  },
+  {
+    icon: MessageSquare,
+    title: "Team Communication",
+    description: "เชื่อมต่อการทำงานภายในองค์กร",
+  },
+];
+
+export default function Login() {
+  const navigate = useNavigate();
+
+  const {
+    login,
+    isAuthenticated,
+    sessionError,
+    loading: authLoading,
+  } = useAuth();
+
+  const [identifier, setIdentifier] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+
+    if (loading) return;
+
+    setError("");
+
+    if (!identifier.trim() || !password) {
+      setError("กรุณากรอกชื่อผู้ใช้งานและรหัสผ่าน");
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      await login(identifier.trim(), password);
+      navigate("/", { replace: true });
+    } catch (err) {
+      if (err.status === 401) {
+        setError("ชื่อผู้ใช้งานหรือรหัสผ่านไม่ถูกต้อง");
+      } else if (err.status === 403) {
+        setError("ไม่สามารถเข้าสู่ระบบได้ กรุณาติดต่อผู้ดูแลระบบ");
+      } else {
+        setError("ไม่สามารถเชื่อมต่อระบบได้ กรุณาลองใหม่");
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  if (authLoading) {
+    return (
+      <div className="erp-auth-loading">
+        <LoaderCircle className="erp-login-spinner" size={32} />
+        <p>กำลังตรวจสอบการเข้าสู่ระบบ...</p>
+      </div>
+    );
+  }
+
+  if (isAuthenticated) {
+    return <Navigate to="/" replace />;
+  }
+
+  return (
+    <div className="erp-login-page">
+      <section className="erp-login-brand-panel">
+        <div className="erp-login-brand">
+          <div className="erp-login-logo">
+            <ShieldCheck size={32} />
+          </div>
+
+          <div>
+            <h2>Safety ERP</h2>
+            <span>Enterprise Resource Planning</span>
+          </div>
+        </div>
+
+        <div className="erp-login-intro">
+          <div className="erp-login-tag">
+            Enterprise Management Platform
+          </div>
+
+          <h1>
+            Manage your business.
+            <br />
+            <span>Work smarter.</span>
+          </h1>
+
+          <p>
+            ระบบบริหารจัดการองค์กรแบบครบวงจร
+            เชื่อมโยงข้อมูลและการทำงานของทุกแผนก
+            ไว้ในแพลตฟอร์มเดียว
+          </p>
+
+          <div className="erp-login-features">
+            {features.map((feature) => {
+              const Icon = feature.icon;
+
+              return (
+                <div
+                  className="erp-login-feature"
+                  key={feature.title}
+                >
+                  <div className="erp-login-feature-icon">
+                    <Icon size={22} />
+                  </div>
+
+                  <div>
+                    <h3>{feature.title}</h3>
+                    <p>{feature.description}</p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="erp-login-brand-footer">
+          <ShieldCheck size={16} />
+          <span>Safety ERP · Development Environment</span>
+        </div>
+      </section>
+
+      <section className="erp-login-form-panel">
+        <div className="erp-login-card">
+          <div className="erp-login-mobile-brand">
+            <ShieldCheck size={30} />
+            Safety ERP
+          </div>
+
+          <div className="erp-login-welcome">
+            <span>WELCOME BACK</span>
+            <h1>Sign in to Safety ERP</h1>
+            <p>เข้าสู่ระบบเพื่อเริ่มต้นการทำงานของคุณ</p>
+          </div>
+
+          {(error || sessionError) && (
+            <div className="erp-login-error" role="alert">
+              <AlertCircle size={20} />
+              <span>{error || sessionError}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit}>
+            <div className="erp-login-field">
+              <label htmlFor="identifier">
+                Email or Username
+              </label>
+
+              <div className="erp-login-input">
+                <UserRound size={19} />
+
+                <input
+                  id="identifier"
+                  type="text"
+                  placeholder="Enter email or username"
+                  value={identifier}
+                  onChange={(e) =>
+                    setIdentifier(e.target.value)
+                  }
+                  autoComplete="username"
+                  required
+                  disabled={loading}
+                />
+              </div>
+            </div>
+
+            <div className="erp-login-field">
+              <label htmlFor="password">
+                Password
+              </label>
+
+              <div className="erp-login-input">
+                <LockKeyhole size={19} />
+
+                <input
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  placeholder="Enter your password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  autoComplete="current-password"
+                  required
+                  disabled={loading}
+                />
+
+                <button
+                  type="button"
+                  className="erp-login-password-toggle"
+                  onClick={() => setShowPassword(!showPassword)}
+                  aria-label={
+                    showPassword ? "Hide password" : "Show password"
+                  }
+                >
+                  {showPassword ? (
+                    <EyeOff size={19} />
+                  ) : (
+                    <Eye size={19} />
+                  )}
+                </button>
+              </div>
+            </div>
+
+            <div className="erp-login-help">
+              <span>มีปัญหาในการเข้าสู่ระบบ?</span>
+
+              <button type="button" disabled>
+                Forgot password?
+              </button>
+            </div>
+
+            <button
+              className="erp-login-submit"
+              type="submit"
+              disabled={loading}
+            >
+              {loading ? (
+                <>
+                  <LoaderCircle
+                    className="erp-login-spinner"
+                    size={20}
+                  />
+                  Signing in...
+                </>
+              ) : (
+                <>
+                  Sign In
+                  <ArrowRight size={20} />
+                </>
+              )}
+            </button>
+          </form>
+
+          <div className="erp-login-security">
+            <ShieldCheck size={17} />
+            Protected by secure authentication
+          </div>
+
+          <div className="erp-login-support">
+            ต้องการความช่วยเหลือ? กรุณาติดต่อผู้ดูแลระบบ
+          </div>
+        </div>
+
+        <footer className="erp-login-footer">
+          © {new Date().getFullYear()} Safety ERP.
+          All rights reserved.
+        </footer>
+      </section>
+    </div>
+  );
+}
+
+
+========================================
+FILE: safety\src\pages\auth\Login.css
+========================================
+.erp-login-page {
+  display: grid;
+  grid-template-columns: 46% 54%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  width: 100%;
+  background: #fff;
+  color: #0f172a;
+  font-family: inherit;
+}
+
+.erp-login-page * {
+  box-sizing: border-box;
+}
+
+/* Brand Panel */
+
+.erp-login-brand-panel {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 45px 55px;
+  color: white;
+  background:
+    radial-gradient(
+      circle at top right,
+      rgba(37, 99, 235, 0.3),
+      transparent 45%
+    ),
+    linear-gradient(145deg, #0f172a, #172d50);
+}
+
+.erp-login-brand {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+.erp-login-logo {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  background: #2563eb;
+  border-radius: 12px;
+  color: white;
+}
+
+.erp-login-brand h2 {
+  margin: 0 0 5px;
+  color: white;
+  font-size: 24px;
+}
+
+.erp-login-brand span {
+  color: #94a3b8;
+  font-size: 12px;
+}
+
+.erp-login-intro {
+  padding: 45px 0;
+  max-width: 600px;
+}
+
+.erp-login-tag {
+  display: inline-block;
+  background: rgba(59, 130, 246, 0.15);
+  color: #93c5fd;
+  border-radius: 6px;
+  padding: 8px 14px;
+  margin-bottom: 25px;
+  font-size: 12px;
+}
+
+.erp-login-intro h1 {
+  font-size: clamp(30px, 3vw, 48px);
+  line-height: 1.25;
+  letter-spacing: -1px;
+  margin: 0 0 20px;
+  color: white;
+}
+
+.erp-login-intro h1 span {
+  color: #60a5fa;
+}
+
+.erp-login-intro > p {
+  color: #cbd5e1;
+  font-size: 15px;
+  line-height: 1.8;
+  max-width: 450px;
+  margin-bottom: 35px;
+}
+
+.erp-login-features {
+  display: grid;
+  gap: 22px;
+}
+
+.erp-login-feature {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+.erp-login-feature-icon {
+  display: grid;
+  place-items: center;
+  width: 45px;
+  height: 45px;
+  flex-shrink: 0;
+  border-radius: 9px;
+  color: #93c5fd;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.erp-login-feature h3 {
+  margin: 0 0 5px;
+  color: white;
+  font-size: 14px;
+}
+
+.erp-login-feature p {
+  margin: 0;
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.erp-login-brand-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #94a3b8;
+  font-size: 12px;
+}
+
+/* Login Panel */
+
+.erp-login-form-panel {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  position: relative;
+  padding: 70px 40px;
+  background: white;
+}
+
+.erp-login-card {
+  width: 100%;
+  max-width: 420px;
+}
+
+.erp-login-mobile-brand {
+  display: none;
+}
+
+.erp-login-welcome {
+  margin-bottom: 35px;
+}
+
+.erp-login-welcome > span {
+  color: #2563eb;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 2px;
+}
+
+.erp-login-welcome h1 {
+  color: #0f172a;
+  font-size: 30px;
+  line-height: 1.3;
+  margin: 12px 0;
+}
+
+.erp-login-welcome p {
+  color: #64748b;
+  font-size: 14px;
+  margin: 0;
+}
+
+.erp-login-field {
+  margin-bottom: 23px;
+}
+
+.erp-login-field label {
+  display: block;
+  font-weight: 600;
+  font-size: 13px;
+  color: #334155;
+  margin-bottom: 9px;
+}
+
+.erp-login-input {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 0 14px;
+  background: #fff;
+  border: 1px solid #dbe2ea;
+  border-radius: 8px;
+  color: #94a3b8;
+}
+
+.erp-login-input:focus-within {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px #dbeafe;
+}
+
+.erp-login-input > svg {
+  flex-shrink: 0;
+}
+
+.erp-login-input input {
+  width: 100%;
+  min-width: 0;
+  height: 50px;
+  padding: 0;
+  border: none;
+  outline: none;
+  box-shadow: none;
+  background: transparent;
+  color: #0f172a;
+  font-size: 14px;
+}
+
+.erp-login-password-toggle {
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  color: #64748b;
+  padding: 5px;
+  display: grid;
+  place-items: center;
+}
+
+.erp-login-help {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+  color: #64748b;
+  margin-bottom: 24px;
+}
+
+.erp-login-help button {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: #2563eb;
+  font-size: 12px;
+}
+
+.erp-login-help button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.erp-login-submit {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  border: none;
+  border-radius: 8px;
+  background: #2563eb;
+  color: white;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.erp-login-submit:hover:not(:disabled) {
+  background: #1d4ed8;
+}
+
+.erp-login-submit:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.erp-login-error {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px;
+  margin-bottom: 22px;
+  border-radius: 8px;
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-size: 13px;
+}
+
+.erp-login-error svg {
+  flex-shrink: 0;
+}
+
+.erp-login-security {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  padding: 22px 0;
+  font-size: 12px;
+  color: #64748b;
+}
+
+.erp-login-security svg {
+  color: #16a34a;
+}
+
+.erp-login-support {
+  border-top: 1px solid #e2e8f0;
+  padding-top: 22px;
+  text-align: center;
+  color: #94a3b8;
+  font-size: 12px;
+}
+
+.erp-login-footer {
+  position: absolute;
+  bottom: 25px;
+  left: 20px;
+  right: 20px;
+  text-align: center;
+  color: #94a3b8;
+  font-size: 11px;
+}
+
+.erp-auth-loading {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 15px;
+  color: #2563eb;
+  background: #f8fafc;
+}
+
+.erp-login-spinner {
+  animation: erp-login-spin 1s linear infinite;
+}
+
+@keyframes erp-login-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 1100px) {
+  .erp-login-brand-panel {
+    padding: 35px;
+  }
+}
+
+@media (max-width: 768px) {
+  .erp-login-page {
+    grid-template-columns: 1fr;
+  }
+
+  .erp-login-brand-panel {
+    display: none;
+  }
+
+  .erp-login-form-panel {
+    min-height: 100dvh;
+    padding: 40px 24px 80px;
+  }
+
+  .erp-login-mobile-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: #2563eb;
+    font-size: 24px;
+    font-weight: 700;
+    margin-bottom: 35px;
+  }
+
+  .erp-login-welcome h1 {
+    font-size: 26px;
+  }
+}
+
+
+========================================
+FILE: functions\erp_api\services\localAuthService.js
+========================================
+"use strict";
+
+const pool = require("../config/postgres");
+
+const {
+    verifyPassword,
+    hashPassword
+} = require("../utils/password");
+
+const {
+    generateSessionToken,
+    hashSessionToken,
+    getSessionExpiry
+} = require("../utils/session");
+
+const MAX_FAILED_ATTEMPTS = 5;
+const LOCK_DURATION_MINUTES = 15;
+
+// ใช้ลดความแตกต่างของเวลาตอบกลับ
+// ระหว่างบัญชีที่มีอยู่และไม่มีอยู่
+let dummyHashPromise;
+
+function getDummyHash() {
+    if (!dummyHashPromise) {
+        dummyHashPromise = hashPassword(
+            require("crypto").randomBytes(32).toString("hex")
+        );
+    }
+
+    return dummyHashPromise;
+}
+
+// =========================================
+// GET USER ACCESS
+// =========================================
+
+async function getUserAccess(userId, db = pool) {
+
+    const rolesResult = await db.query(`
+        SELECT DISTINCT
+            r.role_code,
+            r.role_name
+        FROM auth.user_roles ur
+        JOIN auth.roles r
+            ON r.id = ur.role_id
+        WHERE ur.user_id = $1
+          AND r.is_active = TRUE
+    `, [userId]);
+
+    const roles = rolesResult.rows;
+
+    const isSuperAdmin = roles.some(
+        role => role.role_code === "super_admin"
+    );
+
+    const permissionsResult = await db.query(`
+        SELECT DISTINCT
+            p.permission_code
+        FROM auth.user_roles ur
+
+        JOIN auth.roles r
+            ON r.id = ur.role_id
+
+        JOIN auth.role_permissions rp
+            ON rp.role_id = r.id
+
+        JOIN auth.permissions p
+            ON p.id = rp.permission_id
+
+        WHERE ur.user_id = $1
+          AND r.is_active = TRUE
+          AND p.is_active = TRUE
+
+        ORDER BY p.permission_code
+    `, [userId]);
+
+    return {
+        roles,
+        isSuperAdmin,
+        permissions: isSuperAdmin
+            ? ["*"]
+            : permissionsResult.rows.map(
+                item => item.permission_code
+            )
+    };
+}
+
+// =========================================
+// LOGIN HISTORY
+// =========================================
+
+async function logLogin(
+    db,
+    userId,
+    identifier,
+    success,
+    reason,
+    metadata = {}
+) {
+
+    await db.query(`
+        INSERT INTO auth.login_history (
+            user_id,
+            login_identifier,
+            ip_address,
+            user_agent,
+            is_success,
+            failure_reason
+        )
+        VALUES ($1, $2, $3, $4, $5, $6)
+    `, [
+        userId,
+        identifier,
+        metadata.ip || null,
+        metadata.userAgent || null,
+        success,
+        reason
+    ]);
+}
+
+// =========================================
+// LOGIN
+// =========================================
+
+async function login(identifier, password, metadata = {}) {
+
+    if (
+        typeof identifier !== "string" ||
+        typeof password !== "string" ||
+        !identifier.trim() ||
+        !password ||
+        identifier.length > 254 ||
+        Buffer.byteLength(password, "utf8") > 256
+    ) {
+        return {
+            success: false,
+            statusCode: 400,
+            message: "Invalid login information"
+        };
+    }
+
+    identifier = identifier.trim().toLowerCase();
+
+    const client = await pool.connect();
+
+    try {
+
+        await client.query("BEGIN");
+
+        const result = await client.query(`
+            SELECT
+                id,
+                staff_id,
+                email,
+                username,
+                password_hash,
+                first_name,
+                last_name,
+                avatar_url,
+                is_active,
+                is_verified,
+                must_change_password,
+                failed_login_attempts,
+                locked_until
+
+            FROM auth.users
+
+            WHERE email = $1
+               OR username = $1
+
+            FOR UPDATE
+        `, [identifier]);
+
+        const user = result.rows.length === 1
+            ? result.rows[0]
+            : null;
+
+        const invalidLogin = {
+            success: false,
+            statusCode: 401,
+            message: "Invalid email, username or password"
+        };
+
+        if (!user) {
+
+            await verifyPassword(
+                await getDummyHash(),
+                password
+            );
+
+            await logLogin(
+                client,
+                null,
+                identifier,
+                false,
+                "USER_NOT_FOUND",
+                metadata
+            );
+
+            await client.query("COMMIT");
+
+            return invalidLogin;
+        }
+
+        const passwordValid = await verifyPassword(
+            user.password_hash,
+            password
+        );
+
+        if (
+            user.locked_until &&
+            new Date(user.locked_until) > new Date()
+        ) {
+
+            await logLogin(
+                client,
+                user.id,
+                identifier,
+                false,
+                "ACCOUNT_LOCKED",
+                metadata
+            );
+
+            await client.query("COMMIT");
+
+            return invalidLogin;
+        }
+
+        if (!user.is_active || !user.is_verified) {
+
+            await logLogin(
+                client,
+                user.id,
+                identifier,
+                false,
+                "ACCOUNT_UNAVAILABLE",
+                metadata
+            );
+
+            await client.query("COMMIT");
+
+            return invalidLogin;
+        }
+
+        if (!passwordValid) {
+
+            const previousAttempts =
+                user.locked_until &&
+                new Date(user.locked_until) <= new Date()
+                    ? 0
+                    : Number(user.failed_login_attempts);
+
+            const attempts = previousAttempts + 1;
+
+            const lockedUntil =
+                attempts >= MAX_FAILED_ATTEMPTS
+                    ? new Date(
+                        Date.now() +
+                        LOCK_DURATION_MINUTES * 60000
+                    )
+                    : null;
+
+            await client.query(`
+                UPDATE auth.users
+
+                SET
+                    failed_login_attempts = $1,
+                    locked_until = $2,
+                    updated_at = NOW()
+
+                WHERE id = $3
+            `, [
+                attempts,
+                lockedUntil,
+                user.id
+            ]);
+
+            await logLogin(
+                client,
+                user.id,
+                identifier,
+                false,
+                "INVALID_PASSWORD",
+                metadata
+            );
+
+            await client.query("COMMIT");
+
+            return invalidLogin;
+        }
+
+        // ยังไม่มี Change Password API
+        // จึงไม่อนุญาตให้บัญชีที่ต้องเปลี่ยนรหัสผ่านเข้าใช้งาน
+
+        if (user.must_change_password) {
+
+            await client.query("COMMIT");
+
+            return {
+                success: false,
+                statusCode: 403,
+                message: "Password change required"
+            };
+        }
+
+        // CREATE SESSION
+
+        const token = generateSessionToken();
+        const tokenHash = hashSessionToken(token);
+        const expiresAt = getSessionExpiry();
+
+        await client.query(`
+            INSERT INTO auth.sessions (
+                user_id,
+                session_token_hash,
+                ip_address,
+                user_agent,
+                expires_at
+            )
+            VALUES ($1, $2, $3, $4, $5)
+        `, [
+            user.id,
+            tokenHash,
+            metadata.ip || null,
+            metadata.userAgent || null,
+            expiresAt
+        ]);
+
+        await client.query(`
+            UPDATE auth.users
+
+            SET
+                failed_login_attempts = 0,
+                locked_until = NULL,
+                last_login_at = NOW(),
+                updated_at = NOW()
+
+            WHERE id = $1
+        `, [user.id]);
+
+        await logLogin(
+            client,
+            user.id,
+            identifier,
+            true,
+            null,
+            metadata
+        );
+
+        const access = await getUserAccess(
+            user.id,
+            client
+        );
+
+        await client.query("COMMIT");
+
+        return {
+            success: true,
+            token,
+            expiresAt,
+
+            user: {
+                id: user.id,
+                staff_id: user.staff_id,
+                email: user.email,
+                username: user.username,
+                first_name: user.first_name,
+                last_name: user.last_name,
+                avatar_url: user.avatar_url,
+                ...access
+            }
+        };
+
+    } catch (error) {
+
+        await client.query("ROLLBACK").catch(() => {});
+
+        throw error;
+
+    } finally {
+
+        client.release();
+    }
+}
+
+// =========================================
+// GET CURRENT SESSION
+// =========================================
+
+async function getSession(token) {
+
+    if (
+        typeof token !== "string" ||
+        !/^[a-f0-9]{64}$/.test(token)
+    ) {
+        return null;
+    }
+
+    const tokenHash = hashSessionToken(token);
+
+    const result = await pool.query(`
+        SELECT
+            s.id AS session_id,
+            s.expires_at,
+
+            u.id,
+            u.staff_id,
+            u.email,
+            u.username,
+            u.first_name,
+            u.last_name,
+            u.avatar_url
+
+        FROM auth.sessions s
+
+        JOIN auth.users u
+            ON u.id = s.user_id
+
+        WHERE s.session_token_hash = $1
+          AND s.revoked_at IS NULL
+          AND s.expires_at > NOW()
+          AND u.is_active = TRUE
+          AND u.is_verified = TRUE
+          AND u.must_change_password = FALSE
+    `, [tokenHash]);
+
+    if (result.rowCount === 0) {
+        return null;
+    }
+
+    const {
+        session_id,
+        expires_at,
+        ...user
+    } = result.rows[0];
+
+    const access = await getUserAccess(user.id);
+
+    await pool.query(`
+        UPDATE auth.sessions
+        SET last_activity_at = NOW()
+        WHERE id = $1
+          AND revoked_at IS NULL
+    `, [session_id]);
+
+    return {
+        sessionId: session_id,
+        expiresAt: expires_at,
+        user: {
+            ...user,
+            ...access
+        }
+    };
+}
+
+// =========================================
+// LOGOUT
+// =========================================
+
+async function logout(token) {
+
+    if (
+        typeof token !== "string" ||
+        !/^[a-f0-9]{64}$/.test(token)
+    ) {
+        return;
+    }
+
+    await pool.query(`
+        UPDATE auth.sessions
+
+        SET revoked_at = NOW()
+
+        WHERE session_token_hash = $1
+          AND revoked_at IS NULL
+    `, [
+        hashSessionToken(token)
+    ]);
+}
+
+module.exports = {
+    login,
+    logout,
+    getSession,
+    getUserAccess
+};
+
+
+========================================
+FILE: functions\erp_api\controllers\localAuthController.js
+========================================
+"use strict";
+
+const net = require("node:net");
+
+const authService = require(
+    "../services/localAuthService"
+);
+
+const {
+    SESSION_COOKIE_NAME,
+    getSessionToken,
+    authenticateSession
+} = require("../middleware/sessionMiddleware");
+
+// =========================================
+// JSON RESPONSE
+// =========================================
+
+function sendJSON(res, statusCode, data, headers = {}) {
+
+    res.writeHead(statusCode, {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+        ...headers
+    });
+
+    res.end(JSON.stringify(data));
+}
+
+// =========================================
+// READ JSON BODY
+// =========================================
+
+async function readBody(req) {
+
+    const contentType =
+        req.headers["content-type"] || "";
+
+    if (!contentType.includes("application/json")) {
+        throw new Error("INVALID_BODY");
+    }
+
+    let body = "";
+
+    for await (const chunk of req) {
+
+        body += chunk.toString();
+
+        if (Buffer.byteLength(body) > 16384) {
+            throw new Error("BODY_TOO_LARGE");
+        }
+    }
+
+    try {
+
+        return JSON.parse(body);
+
+    } catch {
+
+        throw new Error("INVALID_BODY");
+    }
+}
+
+// =========================================
+// CSRF / ORIGIN VALIDATION
+// =========================================
+
+function validOrigin(req) {
+
+    const allowedOrigins = (
+        process.env.AUTH_ALLOWED_ORIGINS ||
+        "http://127.0.0.1:3001,http://localhost:3001"
+    ).split(",").map(value => value.trim());
+
+    return allowedOrigins.includes(
+        req.headers.origin
+    );
+}
+
+// =========================================
+// CLIENT METADATA
+// =========================================
+
+function getMetadata(req) {
+
+    const address = req.socket?.remoteAddress;
+
+    return {
+        ip: net.isIP(address || "")
+            ? address
+            : null,
+
+        userAgent: String(
+            req.headers["user-agent"] || ""
+        ).slice(0, 1024)
+    };
+}
+
+// =========================================
+// SESSION COOKIE
+// =========================================
+
+function createCookie(token, expiresAt) {
+
+    const secure = process.env.AUTH_COOKIE_SECURE === "true" ||
+        process.env.NODE_ENV === "production";
+
+    return [
+        `${SESSION_COOKIE_NAME}=${token}`,
+        "HttpOnly",
+        "SameSite=Strict",
+        "Path=/server/erp_api/",
+        `Expires=${new Date(expiresAt).toUTCString()}`,
+        secure ? "Secure" : null
+    ].filter(Boolean).join("; ");
+}
+
+function clearCookie() {
+
+    const secure = process.env.AUTH_COOKIE_SECURE === "true" ||
+        process.env.NODE_ENV === "production";
+
+    return [
+        `${SESSION_COOKIE_NAME}=`,
+        "HttpOnly",
+        "SameSite=Strict",
+        "Path=/server/erp_api/",
+        "Max-Age=0",
+        secure ? "Secure" : null
+    ].filter(Boolean).join("; ");
+}
+
+// =========================================
+// POST LOGIN
+// =========================================
+
+async function login(req, res) {
+
+    if (!validOrigin(req)) {
+
+        return sendJSON(res, 403, {
+            success: false,
+            message: "Origin not allowed"
+        });
+    }
+
+    try {
+
+        const body = await readBody(req);
+
+        if (
+            !body ||
+            typeof body !== "object" ||
+            Array.isArray(body)
+        ) {
+            throw new Error("INVALID_BODY");
+        }
+
+        const result = await authService.login(
+            body.identifier,
+            body.password,
+            getMetadata(req)
+        );
+
+        if (!result.success) {
+
+            return sendJSON(
+                res,
+                result.statusCode,
+                {
+                    success: false,
+                    message: result.message
+                }
+            );
+        }
+
+        return sendJSON(res, 200, {
+
+            success: true,
+            message: "Login successful",
+            data: {
+                user: result.user,
+                expiresAt: result.expiresAt
+            }
+
+        }, {
+            "Set-Cookie": createCookie(
+                result.token,
+                result.expiresAt
+            )
+        });
+
+    } catch (error) {
+
+        if (
+            error.message === "INVALID_BODY" ||
+            error.message === "BODY_TOO_LARGE"
+        ) {
+
+            return sendJSON(res, 400, {
+                success: false,
+                message: "Invalid request body"
+            });
+        }
+
+        console.error(
+            "Login Error:",
+            error.code || error.name
+        );
+
+        return sendJSON(res, 500, {
+            success: false,
+            message: "Unable to sign in"
+        });
+    }
+}
+
+// =========================================
+// POST LOGOUT
+// =========================================
+
+async function logout(req, res) {
+
+    if (!validOrigin(req)) {
+
+        return sendJSON(res, 403, {
+            success: false,
+            message: "Origin not allowed"
+        });
+    }
+
+    try {
+
+        const token = getSessionToken(req);
+
+        await authService.logout(token);
+
+        return sendJSON(res, 200, {
+
+            success: true,
+            message: "Logout successful"
+
+        }, {
+            "Set-Cookie": clearCookie()
+        });
+
+    } catch (error) {
+
+        return sendJSON(res, 500, {
+            success: false,
+            message: "Unable to sign out"
+        });
+    }
+}
+
+// =========================================
+// GET CURRENT USER
+// =========================================
+
+async function me(req, res) {
+
+    const auth = await authenticateSession(req);
+
+    if (!auth.success) {
+
+        return sendJSON(res, auth.statusCode, {
+            success: false,
+            message: auth.message
+        });
+    }
+
+    return sendJSON(res, 200, {
+        success: true,
+        data: {
+            user: auth.user,
+            expiresAt: auth.expiresAt
+        }
+    });
+}
+
+// =========================================
+// GET PERMISSIONS
+// =========================================
+
+async function permissions(req, res) {
+
+    const auth = await authenticateSession(req);
+
+    if (!auth.success) {
+
+        return sendJSON(res, auth.statusCode, {
+            success: false,
+            message: auth.message
+        });
+    }
+
+    return sendJSON(res, 200, {
+        success: true,
+        data: {
+            roles: auth.user.roles,
+            isSuperAdmin: auth.user.isSuperAdmin,
+            permissions: auth.user.permissions
+        }
+    });
+}
+
+module.exports = {
+    login,
+    logout,
+    me,
+    permissions
+};
+
+
+========================================
+FILE: functions\erp_api\routes\localAuthRoutes.js
+========================================
+"use strict";
+
+const controller = require(
+    "../controllers/localAuthController"
+);
+
+async function localAuthRoutes(req, res, path) {
+
+    if (
+        req.method === "POST" &&
+        path === "/auth/local/login"
+    ) {
+
+        await controller.login(req, res);
+        return true;
+    }
+
+    if (
+        req.method === "POST" &&
+        path === "/auth/local/logout"
+    ) {
+
+        await controller.logout(req, res);
+        return true;
+    }
+
+    if (
+        req.method === "GET" &&
+        path === "/auth/local/me"
+    ) {
+
+        await controller.me(req, res);
+        return true;
+    }
+
+    if (
+        req.method === "GET" &&
+        path === "/auth/local/permissions"
+    ) {
+
+        await controller.permissions(req, res);
+        return true;
+    }
+
+    return false;
+}
+
+module.exports = localAuthRoutes;
+
+
+========================================
+FILE: functions\erp_api\utils\password.js
+========================================
+"use strict";
+
+const argon2 = require("argon2");
+
+const PASSWORD_OPTIONS = {
+    type: argon2.argon2id,
+    memoryCost: 65536,
+    timeCost: 3,
+    parallelism: 1,
+    hashLength: 32
+};
+
+function validatePassword(password) {
+
+    if (typeof password !== "string") {
+        throw new Error("Invalid password");
+    }
+
+    if (password.length < 12) {
+        throw new Error(
+            "Password must contain at least 12 characters"
+        );
+    }
+
+    if (Buffer.byteLength(password, "utf8") > 256) {
+        throw new Error("Password is too long");
+    }
+
+    return true;
+}
+
+async function hashPassword(password) {
+
+    validatePassword(password);
+
+    return argon2.hash(password, PASSWORD_OPTIONS);
+}
+
+async function verifyPassword(hash, password) {
+
+    if (!hash || typeof password !== "string") {
+        return false;
+    }
+
+    if (Buffer.byteLength(password, "utf8") > 256) {
+        return false;
+    }
+
+    try {
+        return await argon2.verify(hash, password);
+    } catch {
+        return false;
+    }
+}
+
+module.exports = {
+    validatePassword,
+    hashPassword,
+    verifyPassword
+};
+
+
+========================================
+FILE: functions\erp_api\index.js
+========================================
+'use strict';
+
+const adminRoutes = require("./routes/adminRoutes");
+const authController = require("./controllers/authController");
+const crmRoutes = require("./routes/crmRoutes");
+const productController = require('./controllers/productController');
+const localAuthRoutes = require("./routes/localAuthRoutes");
+
+module.exports = async (req, res) => {
+
+    const path = new URL(
+        req.url,
+        'http://localhost'
+    ).pathname;
+
+    const sendJSON = (statusCode, data) => {
+        res.writeHead(statusCode, {
+            'Content-Type': 'application/json; charset=utf-8'
+        });
+
+        res.end(JSON.stringify(data));
+    };
+
+    if (req.method === 'GET' && path === '/') {
+        return sendJSON(200, {
+            success: true,
+            application: 'Safety ERP',
+            version: '1.0.0',
+            status: 'online',
+            message: 'ERP Backend API is running'
+        });
+    }
+
+    if (req.method === 'GET' && path === '/health') {
+        return sendJSON(200, {
+            success: true,
+            status: 'healthy',
+            runtime: process.version
+        });
+    }
+
+    if (req.method === 'GET' && path === '/products') {
+        return productController.getProducts(req, res);
+    }
+
+    if (
+    req.method === "GET" &&
+    path === "/auth/me"
+) {
+    return authController.getCurrentUser(req, res);
+}
+
+    if (await localAuthRoutes(req, res, path)) {
+    return;
+}
+
+if (await adminRoutes(req, res, path)) {
+    return;
+}
+
+if (await crmRoutes(req, res, path)) {
+    return;
+}
+
+    return sendJSON(404, {
+        success: false,
+        message: 'API endpoint not found'
+    });
+};
+
+
+========================================
+FILE: functions\erp_api\controllers\adminController.js
+========================================
+"use strict";
+
+const {
+    authenticate
+} = require("../middleware/authMiddleware");
+
+async function getCurrentUser(req, res) {
+    const auth = await authenticate(req);
+
+    res.writeHead(
+        auth.success ? 200 : auth.statusCode,
+        {
+            "Content-Type": "application/json; charset=utf-8",
+            "Cache-Control": "no-store"
+        }
+    );
+
+    if (!auth.success) {
+        return res.end(JSON.stringify({
+            success: false,
+            message: auth.message
+        }));
+    }
+
+    const user = auth.user;
+
+    return res.end(JSON.stringify({
+        success: true,
+        data: {
+            userId: String(user.user_id),
+            firstName: user.first_name,
+            lastName: user.last_name,
+            email: user.email_id,
+            role: user.role_details?.role_name,
+            status: user.status,
+            confirmed: user.is_confirmed,
+            isAdmin:
+                user.role_details?.role_name ===
+                "App Administrator"
+        }
+    }));
+}
+
+module.exports = {
+    getCurrentUser
+};
+
+
+========================================
+FILE: functions\erp_api\services\adminService.js
+========================================
+"use strict";
+
+const catalyst = require("zcatalyst-sdk-node");
+
+async function getUsers(req) {
+    const app = catalyst.initialize(req, {
+        scope: "admin"
+    });
+
+    const users = await app
+        .userManagement()
+        .getAllUsers();
+
+    return users.map((user) => ({
+        userId: String(user.user_id),
+        firstName: user.first_name || "",
+        lastName: user.last_name || "",
+        email: user.email_id || "",
+        role: user.role_details?.role_name || "",
+        status: user.status,
+        confirmed: user.is_confirmed === true,
+        createdTime: user.created_time || ""
+    }));
+}
+
+module.exports = {
+    getUsers
+};
+
+
+========================================
+FILE: functions\erp_api\routes\adminRoutes.js
+========================================
+"use strict";
+
+const adminController = require(
+    "../controllers/adminController"
+);
+
+async function adminRoutes(req, res, path) {
+
+    if (
+        req.method === "GET" &&
+        path === "/admin/users"
+    ) {
+        await adminController.getUsers(req, res);
+        return true;
+    }
+
+    return false;
+}
+
+module.exports = adminRoutes;

@@ -1,0 +1,128 @@
+﻿
+===== DATABASE TABLE STRUCTURE =====
+ΓöîΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÉ
+Γöé (index) Γöé table_schema Γöé table_name              Γöé ordinal_position Γöé column_name             Γöé data_type                  Γöé is_nullable Γöé
+Γö£ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöñ
+Γöé 0       Γöé 'auth'       Γöé 'login_history'         Γöé 1                Γöé 'id'                    Γöé 'bigint'                   Γöé 'NO'        Γöé
+Γöé 1       Γöé 'auth'       Γöé 'login_history'         Γöé 2                Γöé 'user_id'               Γöé 'bigint'                   Γöé 'YES'       Γöé
+Γöé 2       Γöé 'auth'       Γöé 'login_history'         Γöé 3                Γöé 'login_identifier'      Γöé 'text'                     Γöé 'YES'       Γöé
+Γöé 3       Γöé 'auth'       Γöé 'login_history'         Γöé 4                Γöé 'ip_address'            Γöé 'inet'                     Γöé 'YES'       Γöé
+Γöé 4       Γöé 'auth'       Γöé 'login_history'         Γöé 5                Γöé 'user_agent'            Γöé 'text'                     Γöé 'YES'       Γöé
+Γöé 5       Γöé 'auth'       Γöé 'login_history'         Γöé 6                Γöé 'is_success'            Γöé 'boolean'                  Γöé 'NO'        Γöé
+Γöé 6       Γöé 'auth'       Γöé 'login_history'         Γöé 7                Γöé 'failure_reason'        Γöé 'text'                     Γöé 'YES'       Γöé
+Γöé 7       Γöé 'auth'       Γöé 'login_history'         Γöé 8                Γöé 'created_at'            Γöé 'timestamp with time zone' Γöé 'NO'        Γöé
+Γöé 8       Γöé 'auth'       Γöé 'permissions'           Γöé 1                Γöé 'id'                    Γöé 'bigint'                   Γöé 'NO'        Γöé
+Γöé 9       Γöé 'auth'       Γöé 'permissions'           Γöé 2                Γöé 'permission_code'       Γöé 'character varying'        Γöé 'NO'        Γöé
+Γöé 10      Γöé 'auth'       Γöé 'permissions'           Γöé 3                Γöé 'permission_name'       Γöé 'character varying'        Γöé 'NO'        Γöé
+Γöé 11      Γöé 'auth'       Γöé 'permissions'           Γöé 4                Γöé 'module_code'           Γöé 'character varying'        Γöé 'NO'        Γöé
+Γöé 12      Γöé 'auth'       Γöé 'permissions'           Γöé 5                Γöé 'action_code'           Γöé 'character varying'        Γöé 'NO'        Γöé
+Γöé 13      Γöé 'auth'       Γöé 'permissions'           Γöé 6                Γöé 'description'           Γöé 'text'                     Γöé 'YES'       Γöé
+Γöé 14      Γöé 'auth'       Γöé 'permissions'           Γöé 7                Γöé 'is_active'             Γöé 'boolean'                  Γöé 'NO'        Γöé
+Γöé 15      Γöé 'auth'       Γöé 'permissions'           Γöé 8                Γöé 'created_at'            Γöé 'timestamp with time zone' Γöé 'NO'        Γöé
+Γöé 16      Γöé 'auth'       Γöé 'registration_requests' Γöé 1                Γöé 'id'                    Γöé 'bigint'                   Γöé 'NO'        Γöé
+Γöé 17      Γöé 'auth'       Γöé 'registration_requests' Γöé 2                Γöé 'user_id'               Γöé 'bigint'                   Γöé 'NO'        Γöé
+Γöé 18      Γöé 'auth'       Γöé 'registration_requests' Γöé 3                Γöé 'phone'                 Γöé 'character varying'        Γöé 'YES'       Γöé
+Γöé 19      Γöé 'auth'       Γöé 'registration_requests' Γöé 4                Γöé 'department'            Γöé 'character varying'        Γöé 'YES'       Γöé
+Γöé 20      Γöé 'auth'       Γöé 'registration_requests' Γöé 5                Γöé 'position_title'        Γöé 'character varying'        Γöé 'YES'       Γöé
+Γöé 21      Γöé 'auth'       Γöé 'registration_requests' Γöé 6                Γöé 'status'                Γöé 'character varying'        Γöé 'NO'        Γöé
+Γöé 22      Γöé 'auth'       Γöé 'registration_requests' Γöé 7                Γöé 'rejection_reason'      Γöé 'text'                     Γöé 'YES'       Γöé
+Γöé 23      Γöé 'auth'       Γöé 'registration_requests' Γöé 8                Γöé 'reviewed_by'           Γöé 'bigint'                   Γöé 'YES'       Γöé
+Γöé 24      Γöé 'auth'       Γöé 'registration_requests' Γöé 9                Γöé 'reviewed_at'           Γöé 'timestamp with time zone' Γöé 'YES'       Γöé
+Γöé 25      Γöé 'auth'       Γöé 'registration_requests' Γöé 10               Γöé 'created_at'            Γöé 'timestamp with time zone' Γöé 'NO'        Γöé
+Γöé 26      Γöé 'auth'       Γöé 'registration_requests' Γöé 11               Γöé 'updated_at'            Γöé 'timestamp with time zone' Γöé 'NO'        Γöé
+Γöé 27      Γöé 'auth'       Γöé 'role_permissions'      Γöé 1                Γöé 'role_id'               Γöé 'bigint'                   Γöé 'NO'        Γöé
+Γöé 28      Γöé 'auth'       Γöé 'role_permissions'      Γöé 2                Γöé 'permission_id'         Γöé 'bigint'                   Γöé 'NO'        Γöé
+Γöé 29      Γöé 'auth'       Γöé 'role_permissions'      Γöé 3                Γöé 'created_at'            Γöé 'timestamp with time zone' Γöé 'NO'        Γöé
+Γöé 30      Γöé 'auth'       Γöé 'roles'                 Γöé 1                Γöé 'id'                    Γöé 'bigint'                   Γöé 'NO'        Γöé
+Γöé 31      Γöé 'auth'       Γöé 'roles'                 Γöé 2                Γöé 'role_code'             Γöé 'character varying'        Γöé 'NO'        Γöé
+Γöé 32      Γöé 'auth'       Γöé 'roles'                 Γöé 3                Γöé 'role_name'             Γöé 'character varying'        Γöé 'NO'        Γöé
+Γöé 33      Γöé 'auth'       Γöé 'roles'                 Γöé 4                Γöé 'description'           Γöé 'text'                     Γöé 'YES'       Γöé
+Γöé 34      Γöé 'auth'       Γöé 'roles'                 Γöé 5                Γöé 'is_system'             Γöé 'boolean'                  Γöé 'NO'        Γöé
+Γöé 35      Γöé 'auth'       Γöé 'roles'                 Γöé 6                Γöé 'is_active'             Γöé 'boolean'                  Γöé 'NO'        Γöé
+Γöé 36      Γöé 'auth'       Γöé 'roles'                 Γöé 7                Γöé 'created_at'            Γöé 'timestamp with time zone' Γöé 'NO'        Γöé
+Γöé 37      Γöé 'auth'       Γöé 'roles'                 Γöé 8                Γöé 'updated_at'            Γöé 'timestamp with time zone' Γöé 'NO'        Γöé
+Γöé 38      Γöé 'auth'       Γöé 'sessions'              Γöé 1                Γöé 'id'                    Γöé 'bigint'                   Γöé 'NO'        Γöé
+Γöé 39      Γöé 'auth'       Γöé 'sessions'              Γöé 2                Γöé 'user_id'               Γöé 'bigint'                   Γöé 'NO'        Γöé
+Γöé 40      Γöé 'auth'       Γöé 'sessions'              Γöé 3                Γöé 'session_token_hash'    Γöé 'text'                     Γöé 'NO'        Γöé
+Γöé 41      Γöé 'auth'       Γöé 'sessions'              Γöé 4                Γöé 'ip_address'            Γöé 'inet'                     Γöé 'YES'       Γöé
+Γöé 42      Γöé 'auth'       Γöé 'sessions'              Γöé 5                Γöé 'user_agent'            Γöé 'text'                     Γöé 'YES'       Γöé
+Γöé 43      Γöé 'auth'       Γöé 'sessions'              Γöé 6                Γöé 'created_at'            Γöé 'timestamp with time zone' Γöé 'NO'        Γöé
+Γöé 44      Γöé 'auth'       Γöé 'sessions'              Γöé 7                Γöé 'last_activity_at'      Γöé 'timestamp with time zone' Γöé 'NO'        Γöé
+Γöé 45      Γöé 'auth'       Γöé 'sessions'              Γöé 8                Γöé 'expires_at'            Γöé 'timestamp with time zone' Γöé 'NO'        Γöé
+Γöé 46      Γöé 'auth'       Γöé 'sessions'              Γöé 9                Γöé 'revoked_at'            Γöé 'timestamp with time zone' Γöé 'YES'       Γöé
+Γöé 47      Γöé 'auth'       Γöé 'user_roles'            Γöé 1                Γöé 'user_id'               Γöé 'bigint'                   Γöé 'NO'        Γöé
+Γöé 48      Γöé 'auth'       Γöé 'user_roles'            Γöé 2                Γöé 'role_id'               Γöé 'bigint'                   Γöé 'NO'        Γöé
+Γöé 49      Γöé 'auth'       Γöé 'user_roles'            Γöé 3                Γöé 'assigned_by'           Γöé 'bigint'                   Γöé 'YES'       Γöé
+Γöé 50      Γöé 'auth'       Γöé 'user_roles'            Γöé 4                Γöé 'assigned_at'           Γöé 'timestamp with time zone' Γöé 'NO'        Γöé
+Γöé 51      Γöé 'auth'       Γöé 'users'                 Γöé 1                Γöé 'id'                    Γöé 'bigint'                   Γöé 'NO'        Γöé
+Γöé 52      Γöé 'auth'       Γöé 'users'                 Γöé 2                Γöé 'staff_id'              Γöé 'bigint'                   Γöé 'YES'       Γöé
+Γöé 53      Γöé 'auth'       Γöé 'users'                 Γöé 3                Γöé 'email'                 Γöé 'text'                     Γöé 'NO'        Γöé
+Γöé 54      Γöé 'auth'       Γöé 'users'                 Γöé 4                Γöé 'username'              Γöé 'text'                     Γöé 'NO'        Γöé
+Γöé 55      Γöé 'auth'       Γöé 'users'                 Γöé 5                Γöé 'password_hash'         Γöé 'text'                     Γöé 'NO'        Γöé
+Γöé 56      Γöé 'auth'       Γöé 'users'                 Γöé 6                Γöé 'first_name'            Γöé 'text'                     Γöé 'YES'       Γöé
+Γöé 57      Γöé 'auth'       Γöé 'users'                 Γöé 7                Γöé 'last_name'             Γöé 'text'                     Γöé 'YES'       Γöé
+Γöé 58      Γöé 'auth'       Γöé 'users'                 Γöé 8                Γöé 'avatar_url'            Γöé 'text'                     Γöé 'YES'       Γöé
+Γöé 59      Γöé 'auth'       Γöé 'users'                 Γöé 9                Γöé 'is_active'             Γöé 'boolean'                  Γöé 'NO'        Γöé
+Γöé 60      Γöé 'auth'       Γöé 'users'                 Γöé 10               Γöé 'is_verified'           Γöé 'boolean'                  Γöé 'NO'        Γöé
+Γöé 61      Γöé 'auth'       Γöé 'users'                 Γöé 11               Γöé 'must_change_password'  Γöé 'boolean'                  Γöé 'NO'        Γöé
+Γöé 62      Γöé 'auth'       Γöé 'users'                 Γöé 12               Γöé 'failed_login_attempts' Γöé 'integer'                  Γöé 'NO'        Γöé
+Γöé 63      Γöé 'auth'       Γöé 'users'                 Γöé 13               Γöé 'locked_until'          Γöé 'timestamp with time zone' Γöé 'YES'       Γöé
+Γöé 64      Γöé 'auth'       Γöé 'users'                 Γöé 14               Γöé 'last_login_at'         Γöé 'timestamp with time zone' Γöé 'YES'       Γöé
+Γöé 65      Γöé 'auth'       Γöé 'users'                 Γöé 15               Γöé 'password_changed_at'   Γöé 'timestamp with time zone' Γöé 'YES'       Γöé
+Γöé 66      Γöé 'auth'       Γöé 'users'                 Γöé 16               Γöé 'created_at'            Γöé 'timestamp with time zone' Γöé 'NO'        Γöé
+Γöé 67      Γöé 'auth'       Γöé 'users'                 Γöé 17               Γöé 'updated_at'            Γöé 'timestamp with time zone' Γöé 'NO'        Γöé
+Γöé 68      Γöé 'core'       Γöé 'staff_directory'       Γöé 1                Γöé 'id'                    Γöé 'bigint'                   Γöé 'NO'        Γöé
+Γöé 69      Γöé 'core'       Γöé 'staff_directory'       Γöé 3                Γöé 'first_name'            Γöé 'text'                     Γöé 'YES'       Γöé
+Γöé 70      Γöé 'core'       Γöé 'staff_directory'       Γöé 4                Γöé 'last_name'             Γöé 'text'                     Γöé 'YES'       Γöé
+Γöé 71      Γöé 'core'       Γöé 'staff_directory'       Γöé 10               Γöé 'user_status'           Γöé 'text'                     Γöé 'YES'       Γöé
+ΓööΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÿ
+
+===== EXISTING ROLES =====
+ΓöîΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÉ
+Γöé (index) Γöé role_code     Γöé role_name         Γöé is_active Γöé
+Γö£ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöñ
+Γöé 0       Γöé 'super_admin' Γöé 'Super Admin'     Γöé true      Γöé
+Γöé 1       Γöé 'admin'       Γöé 'Administrator'   Γöé true      Γöé
+Γöé 2       Γöé 'manager'     Γöé 'Manager'         Γöé true      Γöé
+Γöé 3       Γöé 'sales'       Γöé 'Sales'           Γöé true      Γöé
+Γöé 4       Γöé 'accounting'  Γöé 'Accounting'      Γöé true      Γöé
+Γöé 5       Γöé 'warehouse'   Γöé 'Warehouse'       Γöé true      Γöé
+Γöé 6       Γöé 'purchasing'  Γöé 'Purchasing'      Γöé true      Γöé
+Γöé 7       Γöé 'hr'          Γöé 'Human Resources' Γöé true      Γöé
+Γöé 8       Γöé 'employee'    Γöé 'Employee'        Γöé true      Γöé
+Γöé 9       Γöé 'viewer'      Γöé 'Viewer'          Γöé true      Γöé
+ΓööΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÿ
+
+===== PERMISSION SUMMARY =====
+ΓöîΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö¼ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÉ
+Γöé (index) Γöé module           Γöé total Γöé
+Γö£ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö╝ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöñ
+Γöé 0       Γöé 'accounting'     Γöé '6'   Γöé
+Γöé 1       Γöé 'accounts'       Γöé '6'   Γöé
+Γöé 2       Γöé 'administration' Γöé '6'   Γöé
+Γöé 3       Γöé 'audit'          Γöé '6'   Γöé
+Γöé 4       Γöé 'communication'  Γöé '6'   Γöé
+Γöé 5       Γöé 'contacts'       Γöé '6'   Γöé
+Γöé 6       Γöé 'crm'            Γöé '6'   Γöé
+Γöé 7       Γöé 'dashboard'      Γöé '6'   Γöé
+Γöé 8       Γöé 'deals'          Γöé '6'   Γöé
+Γöé 9       Γöé 'documents'      Γöé '6'   Γöé
+Γöé 10      Γöé 'email'          Γöé '6'   Γöé
+Γöé 11      Γöé 'finance'        Γöé '6'   Γöé
+Γöé 12      Γöé 'hr'             Γöé '6'   Γöé
+Γöé 13      Γöé 'integration'    Γöé '6'   Γöé
+Γöé 14      Γöé 'inventory'      Γöé '6'   Γöé
+Γöé 15      Γöé 'leads'          Γöé '6'   Γöé
+Γöé 16      Γöé 'notifications'  Γöé '6'   Γöé
+Γöé 17      Γöé 'permissions'    Γöé '6'   Γöé
+Γöé 18      Γöé 'products'       Γöé '6'   Γöé
+Γöé 19      Γöé 'purchasing'     Γöé '6'   Γöé
+Γöé 20      Γöé 'reports'        Γöé '6'   Γöé
+Γöé 21      Γöé 'roles'          Γöé '6'   Γöé
+Γöé 22      Γöé 'sales'          Γöé '6'   Γöé
+Γöé 23      Γöé 'settings'       Γöé '6'   Γöé
+Γöé 24      Γöé 'users'          Γöé '6'   Γöé
+Γöé 25      Γöé 'vendors'        Γöé '6'   Γöé
+Γöé 26      Γöé 'warehouse'      Γöé '6'   Γöé
+Γöé 27      Γöé 'workflow'       Γöé '6'   Γöé
+ΓööΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓö┤ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÿ

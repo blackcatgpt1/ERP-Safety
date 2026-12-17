@@ -388,3 +388,22 @@
     font-size: 26px;
   }
 }
+.erp-login-register-link {
+  display: flex;
+  justify-content: center;
+  gap: 7px;
+  margin-top: 18px;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.erp-login-register-link a {
+  color: #2563eb;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.erp-login-register-link a:hover {
+  text-decoration: underline;
+}
+

@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 
 import "./AdminConsole.css";
+import UsersPage from "./users/Users";
 
 const menus = [
   { id: "overview", name: "Overview", icon: LayoutDashboard },
@@ -275,22 +276,31 @@ export default function AdminConsole() {
           </div>
 
           {activePage === "overview" ? (
-            <Overview onNavigate={openPage} />
-          ) : (
-            <>
-              <div className="ac-page-heading">
-                <h1>{currentPage?.name}</h1>
-                <p>Safety ERP Administration</p>
-              </div>
 
-              <div className="ac-panel ac-empty">
-                <h3>{currentPage?.name} Management</h3>
-                <p>
-                  หน้านี้อยู่ระหว่างเตรียมเชื่อมต่อ Backend API
-                </p>
-              </div>
-            </>
-          )}
+  <Overview onNavigate={openPage} />
+
+) : activePage === "users" ? (
+
+  <UsersPage />
+
+) : (
+
+  <>
+    <div className="ac-page-heading">
+      <h1>{currentPage?.name}</h1>
+      <p>Safety ERP Administration</p>
+    </div>
+
+    <div className="ac-panel ac-empty">
+      <h3>{currentPage?.name} Management</h3>
+
+      <p>
+        หน้านี้อยู่ระหว่างเตรียมเชื่อมต่อ Backend API
+      </p>
+    </div>
+  </>
+
+)}
 
         </main>
       </div>

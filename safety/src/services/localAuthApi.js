@@ -1,4 +1,4 @@
-const BASE_URL = "/server/erp_api/auth/local";
+﻿const BASE_URL = "/server/erp_api/auth/local";
 
 async function request(endpoint, options = {}) {
   const response = await fetch(`${BASE_URL}${endpoint}`, {
@@ -28,6 +28,14 @@ async function request(endpoint, options = {}) {
 }
 
 export const localAuthApi = {
+
+  register(data) {
+    return request("/register", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  },
+
   login(identifier, password) {
     return request("/login", {
       method: "POST",

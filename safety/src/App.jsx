@@ -1,4 +1,5 @@
 ﻿import Register from "./pages/auth/Register";
+import { API_BASE } from "./config/api";
 import {
   BrowserRouter,
   Routes,
@@ -53,7 +54,7 @@ function Dashboard() {
   const [products, setProducts] = useState(null);
 
   useEffect(() => {
-    fetch("/server/erp_api/")
+    fetch(`${API_BASE}/`)
       .then((res) => {
         if (!res.ok) throw new Error();
         return res.json();
@@ -63,7 +64,7 @@ function Dashboard() {
       })
       .catch(() => setStatus("Disconnected"));
 
-    fetch("/server/erp_api/products")
+    fetch(`${API_BASE}/products`)
       .then((res) => {
         if (!res.ok) throw new Error();
         return res.json();
@@ -131,7 +132,7 @@ function Inventory() {
     setError("");
 
     try {
-      const response = await fetch("/server/erp_api/products");
+      const response = await fetch(`${API_BASE}/products`);
       const result = await response.json();
 
       if (!response.ok || !result.success) {

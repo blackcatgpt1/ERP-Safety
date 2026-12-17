@@ -1,4 +1,5 @@
-const BASE_URL = "/server/erp_api/crm";
+const BASE_URL = `${API_BASE}/crm`;
+import { API_BASE } from "../config/api";
 
 async function request(endpoint, params = {}) {
     const query = new URLSearchParams();

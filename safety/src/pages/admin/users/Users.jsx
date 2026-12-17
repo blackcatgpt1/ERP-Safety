@@ -1,4 +1,7 @@
+
 import { useState, useEffect, useCallback } from "react";
+import "./Users.css";
+import { API_BASE } from "../../../config/api";
 
 import {
   Users,
@@ -22,8 +25,6 @@ import {
   AlertCircle,
   Filter,
 } from "lucide-react";
-
-const API_BASE = "/server/erp_api";
 
 // =========================================
 // API REQUEST
@@ -1019,5 +1020,3 @@ export default function UsersPage() {
 
   );
 }
-
-import "./Users.css";

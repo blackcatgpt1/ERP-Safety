@@ -1,4 +1,5 @@
-﻿const BASE_URL = "/server/erp_api/auth/local";
+﻿const BASE_URL = `${API_BASE}/auth/local`;
+import { API_BASE } from "../config/api";
 
 async function request(endpoint, options = {}) {
   const response = await fetch(`${BASE_URL}${endpoint}`, {

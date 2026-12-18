@@ -190,6 +190,31 @@ async function login(req, res) {
     });
   }
 }
+if (error.code === "42P01") {
+    try {
+        const pool = require("../config/postgres");
+
+        const result = await pool.query(`
+            SELECT
+                current_database() AS database_name,
+                current_user AS database_user,
+                current_schema() AS schema_name,
+                to_regclass('auth.users')::text AS users_table
+        `);
+
+        const url = process.env.NEON_DATABASE_URL;
+
+        console.error("ERP_DB_CHECK: " + JSON.stringify({
+            host: url ? new URL(url).hostname : null,
+            ...result.rows[0]
+        }));
+
+    } catch (diagnosticError) {
+        console.error(
+            "ERP_DB_CHECK_ERROR: " + diagnosticError.code
+        );
+    }
+}
 
 // =========================================
 // POST LOGOUT

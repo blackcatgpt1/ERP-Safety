@@ -22,7 +22,7 @@ function sendJSON(res, statusCode, data, headers = {}) {
     ...headers,
   });
 
-  res.end(JSON.stringify(data));
+  return res.end(JSON.stringify(data));
 }
 
 // =========================================
@@ -78,7 +78,9 @@ function getMetadata(req) {
   return {
     ip: net.isIP(address || "") ? address : null,
 
-    userAgent: String(req.headers["user-agent"] || "").slice(0, 1024),
+    userAgent: String(
+      req.headers["user-agent"] || ""
+    ).slice(0, 1024),
   };
 }
 
@@ -102,6 +104,10 @@ function createCookie(token, expiresAt) {
     .filter(Boolean)
     .join("; ");
 }
+
+// =========================================
+// CLEAR SESSION COOKIE
+// =========================================
 
 function clearCookie() {
   const secure =
@@ -135,14 +141,18 @@ async function login(req, res) {
   try {
     const body = await readBody(req);
 
-    if (!body || typeof body !== "object" || Array.isArray(body)) {
+    if (
+      !body ||
+      typeof body !== "object" ||
+      Array.isArray(body)
+    ) {
       throw new Error("INVALID_BODY");
     }
 
     const result = await authService.login(
       body.identifier,
       body.password,
-      getMetadata(req),
+      getMetadata(req)
     );
 
     if (!result.success) {
@@ -164,8 +174,11 @@ async function login(req, res) {
         },
       },
       {
-        "Set-Cookie": createCookie(result.token, result.expiresAt),
-      },
+        "Set-Cookie": createCookie(
+          result.token,
+          result.expiresAt
+        ),
+      }
     );
   } catch (error) {
     if (
@@ -181,7 +194,7 @@ async function login(req, res) {
     console.error(
       "Login Error:",
       error.code || error.name,
-      error.code === "42P01" ? error.message : "",
+      error.code === "42P01" ? error.message : ""
     );
 
     return sendJSON(res, 500, {
@@ -189,31 +202,6 @@ async function login(req, res) {
       message: "Unable to sign in",
     });
   }
-}
-if (error.code === "42P01") {
-    try {
-        const pool = require("../config/postgres");
-
-        const result = await pool.query(`
-            SELECT
-                current_database() AS database_name,
-                current_user AS database_user,
-                current_schema() AS schema_name,
-                to_regclass('auth.users')::text AS users_table
-        `);
-
-        const url = process.env.NEON_DATABASE_URL;
-
-        console.error("ERP_DB_CHECK: " + JSON.stringify({
-            host: url ? new URL(url).hostname : null,
-            ...result.rows[0]
-        }));
-
-    } catch (diagnosticError) {
-        console.error(
-            "ERP_DB_CHECK_ERROR: " + diagnosticError.code
-        );
-    }
 }
 
 // =========================================
@@ -242,9 +230,14 @@ async function logout(req, res) {
       },
       {
         "Set-Cookie": clearCookie(),
-      },
+      }
     );
   } catch (error) {
+    console.error(
+      "Logout Error:",
+      error.code || error.name
+    );
+
     return sendJSON(res, 500, {
       success: false,
       message: "Unable to sign out",
@@ -298,6 +291,10 @@ async function permissions(req, res) {
     },
   });
 }
+
+// =========================================
+// EXPORT CONTROLLER
+// =========================================
 
 module.exports = {
   login,

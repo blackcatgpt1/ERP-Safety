@@ -1,15 +1,28 @@
-'use strict';
+"use strict";
 
-const { initialize } = require('../config/database');
+const pool = require("../config/postgres");
 
-async function getProducts(req) {
-    const app = initialize(req);
+async function getProducts() {
+    const result = await pool.query(`
+        SELECT
+            id AS "ROWID",
+            product_code AS "SKU",
+            product_name AS "ProductName",
+            manufacturer AS "Brand",
+            category AS "Category",
+            unit AS "Unit",
+            unit_price AS "UnitPrice",
+            currency_code AS "Currency",
+            is_active AS "IsActive",
+            NULL::numeric AS "CostPrice",
+            NULL::numeric AS "SellingPrice",
+            NULL::numeric AS "StockQuantity",
+            NULL::numeric AS "MinimumStock"
+        FROM inventory.products
+        ORDER BY product_name ASC
+    `);
 
-    const result = await app.zcql().executeZCQLQuery(
-        'SELECT * FROM ERP_Products LIMIT 0, 100'
-    );
-
-    return result.map(row => row.ERP_Products);
+    return result.rows;
 }
 
 module.exports = {

@@ -1,48 +1,41 @@
 "use strict";
 
-const catalyst = require("zcatalyst-sdk-node");
+const {
+    authenticateSession
+} = require("./sessionMiddleware");
 
 async function authenticate(req) {
-    try {
-        const app = catalyst.initialize(req, {
-            scope: "user"
-        });
+    const auth = await authenticateSession(req);
 
-        const user = await app
-            .userManagement()
-            .getCurrentUser();
-
-        if (!user || !user.user_id) {
-            return {
-                success: false,
-                statusCode: 401,
-                message: "Authentication required"
-            };
-        }
-
-        if (
-            user.status !== "ACTIVE" ||
-            user.is_confirmed !== true
-        ) {
-            return {
-                success: false,
-                statusCode: 403,
-                message: "Account is not active or confirmed"
-            };
-        }
-
-        return {
-            success: true,
-            user
-        };
-
-    } catch (error) {
-        return {
-            success: false,
-            statusCode: 401,
-            message: "Authentication required"
-        };
+    if (!auth.success) {
+        return auth;
     }
+
+    const user = auth.user;
+    const roles = user.roles || [];
+
+    const isAdmin =
+        user.isSuperAdmin === true ||
+        roles.some(role => role.role_code === "admin");
+
+    return {
+        ...auth,
+        user: {
+            ...user,
+
+            // Legacy API compatibility
+            user_id: user.id,
+            email_id: user.email,
+            status: "ACTIVE",
+            is_confirmed: true,
+
+            role_details: {
+                role_name: isAdmin
+                    ? "App Administrator"
+                    : roles[0]?.role_name || "Employee"
+            }
+        }
+    };
 }
 
 module.exports = {

@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useAuth } from "../../contexts/AuthContext";
+import { API_BASE } from "../../config/api";
 import { useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -38,11 +40,12 @@ const menus = [
   { id: "settings", name: "Settings", icon: Settings },
 ];
 
-function Overview({ onNavigate }) {
+function Overview({ onNavigate, summary }) {
+  const ready = !summary.loading && !summary.error;
   const cards = [
     {
       name: "Total Users",
-      value: "—",
+      value: summary.stats?.total ?? "-",
       icon: Users,
       color: "#2563eb",
       target: "users",
@@ -63,7 +66,7 @@ function Overview({ onNavigate }) {
     },
     {
       name: "Roles",
-      value: "—",
+      value: summary.roles?.length ?? "-",
       icon: ShieldCheck,
       color: "#ea580c",
       target: "roles",
@@ -77,7 +80,8 @@ function Overview({ onNavigate }) {
         <p>ภาพรวมการบริหารจัดการ Safety ERP</p>
       </div>
 
-      <div className="ac-stats-grid">
+      {summary.error && <p role="alert">{summary.error}</p>}
+<div className="ac-stats-grid">
         {cards.map(({ name, value, icon: Icon, color, target }) => (
           <button
             className="ac-stat-card"
@@ -136,17 +140,17 @@ function Overview({ onNavigate }) {
 
           <div className="ac-status-row">
             <span>Authentication</span>
-            <strong className="ac-pending">Not connected</strong>
+            <strong className={ready ? "ac-success" : "ac-pending"}>{ready ? "Verified" : "Checking / unavailable"}</strong>
           </div>
 
           <div className="ac-status-row">
             <span>User Management API</span>
-            <strong className="ac-pending">Pending</strong>
+            <strong className={ready ? "ac-success" : "ac-pending"}>{ready ? "Connected" : "Checking / unavailable"}</strong>
           </div>
 
           <div className="ac-status-row">
             <span>Access Control</span>
-            <strong className="ac-pending">Pending</strong>
+            <strong className={ready ? "ac-success" : "ac-pending"}>{ready ? "Super Admin verified" : "Not verified"}</strong>
           </div>
         </section>
       </div>
@@ -156,6 +160,64 @@ function Overview({ onNavigate }) {
 
 export default function AdminConsole() {
   const navigate = useNavigate();
+  const { user, isSuperAdmin, loading } = useAuth();
+
+  const [summary, setSummary] = useState({
+    loading: true,
+    error: "",
+    stats: null,
+    roles: null
+  });
+
+  useEffect(() => {
+    if (loading || !isSuperAdmin) return;
+
+    const controller = new AbortController();
+
+    async function api(endpoint) {
+      const response = await fetch(API_BASE + endpoint, {
+        credentials: "include",
+        cache: "no-store",
+        signal: controller.signal
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Unable to load admin data");
+      }
+
+      return result.data;
+    }
+
+    setSummary({
+      loading: true, error: "", stats: null, roles: null
+    });
+
+    Promise.all([
+      api("/admin/users/stats"),
+      api("/admin/roles")
+    ])
+    .then(([stats, roles]) => {
+      if (!controller.signal.aborted) {
+        setSummary({
+          loading: false, error: "", stats, roles
+        });
+      }
+    })
+    .catch(error => {
+      if (!controller.signal.aborted) {
+        setSummary({
+          loading: false,
+          error: error.message,
+          stats: null,
+          roles: null
+        });
+      }
+    });
+
+    return () => controller.abort();
+  }, [loading, isSuperAdmin, user?.id]);
 
   const [activePage, setActivePage] = useState("overview");
   const [search, setSearch] = useState("");
@@ -173,6 +235,20 @@ export default function AdminConsole() {
     setActivePage(id);
     setSidebarOpen(false);
     setSearch("");
+  }
+
+  if (loading) {
+    return <div className="ac-panel">Checking session...</div>;
+  }
+
+  if (!isSuperAdmin) {
+    return (
+      <div className="ac-panel">
+        <h2>Access denied</h2>
+        <p>Super Admin access required.</p>
+        <button onClick={() => navigate("/")}>Back to ERP</button>
+      </div>
+    );
   }
 
   return (
@@ -260,8 +336,8 @@ export default function AdminConsole() {
               <div className="ac-avatar">A</div>
 
               <div>
-                <strong>Administrator</strong>
-                <small>Development Preview</small>
+                <strong>{[user?.first_name, user?.last_name].filter(Boolean).join(" ") || "Super Admin"}</strong>
+<small>Super Admin</small>
               </div>
             </div>
 
@@ -270,19 +346,47 @@ export default function AdminConsole() {
 
         <main className="ac-content">
 
-          <div className="ac-dev-banner">
-            Development Preview — ระบบยังไม่ได้ตรวจสอบ
-            Authentication และสิทธิ์ Admin จริง
-          </div>
+          <div className="ac-dev-banner">Some administration modules are not connected yet.</div>
 
           {activePage === "overview" ? (
 
-  <Overview onNavigate={openPage} />
+  <Overview onNavigate={openPage} summary={summary} />
 
 ) : activePage === "users" ? (
 
   <UsersPage />
 
+) : activePage === "roles" ? (
+  <section className="ac-panel">
+    <h2>Roles</h2>
+
+    {summary.loading ? <p>Loading roles...</p> : summary.error ? (
+      <p role="alert">{summary.error}</p>
+    ) : (
+      <div style={{ overflowX: "auto" }}>
+        <table style={{ width: "100%" }}>
+          <thead>
+            <tr>
+              <th>Role</th>
+              <th>Code</th>
+              <th>Users</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {(summary.roles || []).map(role => (
+              <tr key={role.id}>
+                <td>{role.role_name}</td>
+                <td>{role.role_code}</td>
+                <td>{role.user_count}</td>
+                <td>{role.is_active ? "Active" : "Inactive"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    )}
+  </section>
 ) : (
 
   <>

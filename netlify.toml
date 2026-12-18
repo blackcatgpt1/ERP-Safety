@@ -22,3 +22,8 @@
   to = "https://safetyshoes-852253425.development.catalystserverless.com/server/erp_api/:splat"
   status = 200
   force = true
+# SPA routes, after all API rewrites.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

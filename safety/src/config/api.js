@@ -1,4 +1,3 @@
-export const API_BASE = (
-  import.meta.env.VITE_API_BASE_URL ||
-  "/server/erp_api"
-).replace(/\/+$/, "");
+// Both Vite (local) and Netlify (deployed) proxy this same-origin path.
+// Do not use an absolute Catalyst URL here: session cookies belong to the ERP origin.
+export const API_BASE = "/server/erp_api";

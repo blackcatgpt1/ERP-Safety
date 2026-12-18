@@ -1,29 +1,32 @@
+```toml
 # =========================================
 # SAFETY ERP - NETLIFY CONFIGURATION
 # =========================================
 
-# Catalyst Backend API - Root
+# Render Backend API - Root
 [[redirects]]
   from = "/server/erp_api"
-  to = "https://safetyshoes-852253425.development.catalystserverless.com/server/erp_api/"
+  to = "https://safety-erp-backend.onrender.com/server/erp_api/"
   status = 200
   force = true
 
-# Catalyst Backend API - Root with slash
+# Render Backend API - Root with slash
 [[redirects]]
   from = "/server/erp_api/"
-  to = "https://safetyshoes-852253425.development.catalystserverless.com/server/erp_api/"
+  to = "https://safety-erp-backend.onrender.com/server/erp_api/"
   status = 200
   force = true
 
-# Catalyst Backend API - All endpoints
+# Render Backend API - All endpoints
 [[redirects]]
   from = "/server/erp_api/*"
-  to = "https://safetyshoes-852253425.development.catalystserverless.com/server/erp_api/:splat"
+  to = "https://safety-erp-backend.onrender.com/server/erp_api/:splat"
   status = 200
   force = true
-# SPA routes, after all API rewrites.
+
+# SPA routes
 [[redirects]]
   from = "/*"
   to = "/index.html"
   status = 200
+```

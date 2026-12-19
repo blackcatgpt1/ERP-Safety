@@ -3,6 +3,9 @@
 const net = require("node:net");
 
 const authService = require("../services/localAuthService");
+const passwordTransport = require(
+    "../services/passwordTransportService"
+);
 
 const {
   SESSION_COOKIE_NAME,
@@ -124,6 +127,50 @@ function clearCookie() {
 // POST LOGIN
 // =========================================
 
+// =========================================
+// LOGIN ENCRYPTION CHALLENGE
+// =========================================
+
+async function loginChallenge(req, res) {
+
+    if (!validOrigin(req)) {
+
+        return sendJSON(res, 403, {
+            success: false,
+            message: "Origin not allowed",
+        });
+
+    }
+
+    try {
+
+        const body = await readBody(req);
+
+        const data = passwordTransport.createChallenge(
+            body?.identifier,
+            req.headers.origin
+        );
+
+        return sendJSON(res, 200, {
+            success: true,
+            data,
+        });
+
+    } catch (error) {
+
+        return sendJSON(
+            res,
+            error.message === "TOO_MANY_CHALLENGES" ? 429 : 400,
+            {
+                success: false,
+                message: "Unable to create login challenge",
+            }
+        );
+
+    }
+
+}
+
 async function login(req, res) {
   if (!validOrigin(req)) {
     return sendJSON(res, 403, {
@@ -139,11 +186,16 @@ async function login(req, res) {
       throw new Error("INVALID_BODY");
     }
 
-    const result = await authService.login(
-      body.identifier,
-      body.password,
-      getMetadata(req),
-    );
+    const decryptedPassword = passwordTransport.decryptPassword(
+    body,
+    req.headers.origin
+);
+
+const result = await authService.login(
+    body.identifier,
+    decryptedPassword,
+    getMetadata(req)
+);
 
     if (!result.success) {
       return sendJSON(res, result.statusCode, {
@@ -169,13 +221,14 @@ async function login(req, res) {
     );
   } catch (error) {
     if (
-      error.message === "INVALID_BODY" ||
-      error.message === "BODY_TOO_LARGE"
-    ) {
+    error.message === "INVALID_BODY" ||
+    error.message === "BODY_TOO_LARGE" ||
+    error.message === "INVALID_LOGIN_ENVELOPE"
+) {
       return sendJSON(res, 400, {
         success: false,
-        message: "Invalid request body",
-      });
+        message: "Invalid or expired login request",
+    });
     }
 
     console.error(
@@ -276,6 +329,7 @@ async function permissions(req, res) {
 
 module.exports = {
   login,
+  loginChallenge,
   logout,
   me,
   permissions,

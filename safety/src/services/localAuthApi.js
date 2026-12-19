@@ -37,15 +37,107 @@ export const localAuthApi = {
     });
   },
 
-  login(identifier, password) {
+  async login(identifier, password) {
+
+    // =====================================
+    // CHECK SECURE CONTEXT
+    // =====================================
+
+    if (!window.crypto?.subtle) {
+        throw new Error(
+            "Secure context is required for encrypted login"
+        );
+    }
+
+    // =====================================
+    // REQUEST PUBLIC KEY AND CHALLENGE
+    // =====================================
+
+    const { publicKey, challengeId } = await request(
+        "/login/challenge",
+        {
+            method: "POST",
+            body: JSON.stringify({
+                identifier,
+            }),
+        }
+    );
+
+    // =====================================
+    // IMPORT RSA PUBLIC KEY
+    // =====================================
+
+    const publicKeyBytes = Uint8Array.from(
+        atob(publicKey),
+        (character) => character.charCodeAt(0)
+    );
+
+    const cryptoKey = await window.crypto.subtle.importKey(
+        "spki",
+        publicKeyBytes,
+        {
+            name: "RSA-OAEP",
+            hash: "SHA-256",
+        },
+        false,
+        ["encrypt"]
+    );
+
+    // =====================================
+    // ENCRYPT PASSWORD
+    // =====================================
+
+    const encoder = new TextEncoder();
+
+    const passwordBytes = encoder.encode(password);
+
+    let encrypted;
+
+    try {
+
+        if (passwordBytes.length > 318) {
+            throw new Error("Password exceeds encryption limit");
+        }
+
+        encrypted = await window.crypto.subtle.encrypt(
+            {
+                name: "RSA-OAEP",
+                label: encoder.encode(challengeId),
+            },
+            cryptoKey,
+            passwordBytes
+        );
+
+    } finally {
+
+        passwordBytes.fill(0);
+
+    }
+
+    // =====================================
+    // CONVERT ENCRYPTED PASSWORD TO BASE64
+    // =====================================
+
+    const encryptedPassword = btoa(
+        String.fromCharCode(
+            ...new Uint8Array(encrypted)
+        )
+    );
+
+    // =====================================
+    // SEND ENCRYPTED LOGIN REQUEST
+    // =====================================
+
     return request("/login", {
-      method: "POST",
-      body: JSON.stringify({
-        identifier,
-        password,
-      }),
+        method: "POST",
+        body: JSON.stringify({
+            identifier,
+            challengeId,
+            encryptedPassword,
+        }),
     });
-  },
+
+},
 
   logout() {
     return request("/logout", {

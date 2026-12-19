@@ -4,6 +4,7 @@
 	"main": "index.js",
 	"author": "user0@demo0.blackcatdesign.co.th",
 	"dependencies": {
+		"@simplewebauthn/server": "^14.2.1",
 		"@zcatalyst/auth": "latest",
 		"@zcatalyst/cache": "latest",
 		"argon2": "^0.45.3",

@@ -6,6 +6,7 @@ import {
 } from "react";
 
 import localAuthApi from "../services/localAuthApi";
+import passkeyService from "../services/passkeyService";
 
 const AuthContext = createContext(null);
 
@@ -51,6 +52,17 @@ export function AuthProvider({ children }) {
 
     return session.user;
   }
+  async function loginWithSecurityKey() {
+
+    await passkeyService.loginWithSecurityKey();
+
+    const session = await localAuthApi.me();
+
+    setUser(session.user);
+    setSessionError("");
+
+    return session.user;
+}
 
   async function logout() {
     await localAuthApi.logout();
@@ -86,6 +98,7 @@ export function AuthProvider({ children }) {
         isAuthenticated,
         isSuperAdmin,
         login,
+        loginWithSecurityKey,
         logout,
         checkSession,
         hasPermission,

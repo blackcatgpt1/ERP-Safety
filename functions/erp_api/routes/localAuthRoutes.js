@@ -10,7 +10,10 @@ const registrationController = require(
 
 async function localAuthRoutes(req, res, path) {
 
+    // =====================================
     // REGISTER
+    // =====================================
+
     if (
         req.method === "POST" &&
         path === "/auth/local/register"
@@ -19,7 +22,22 @@ async function localAuthRoutes(req, res, path) {
         return true;
     }
 
+    // =====================================
+    // LOGIN CHALLENGE
+    // =====================================
+
+    if (
+        req.method === "POST" &&
+        path === "/auth/local/login/challenge"
+    ) {
+        await controller.loginChallenge(req, res);
+        return true;
+    }
+
+    // =====================================
     // LOGIN
+    // =====================================
+
     if (
         req.method === "POST" &&
         path === "/auth/local/login"
@@ -28,7 +46,10 @@ async function localAuthRoutes(req, res, path) {
         return true;
     }
 
+    // =====================================
     // LOGOUT
+    // =====================================
+
     if (
         req.method === "POST" &&
         path === "/auth/local/logout"
@@ -37,7 +58,10 @@ async function localAuthRoutes(req, res, path) {
         return true;
     }
 
+    // =====================================
     // CURRENT USER
+    // =====================================
+
     if (
         req.method === "GET" &&
         path === "/auth/local/me"
@@ -46,7 +70,10 @@ async function localAuthRoutes(req, res, path) {
         return true;
     }
 
+    // =====================================
     // PERMISSIONS
+    // =====================================
+
     if (
         req.method === "GET" &&
         path === "/auth/local/permissions"
@@ -56,6 +83,7 @@ async function localAuthRoutes(req, res, path) {
     }
 
     return false;
+
 }
 
 module.exports = localAuthRoutes;

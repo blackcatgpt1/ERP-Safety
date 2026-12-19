@@ -5,6 +5,7 @@ const authController = require("./controllers/authController");
 const crmRoutes = require("./routes/crmRoutes");
 const productController = require('./controllers/productController');
 const localAuthRoutes = require("./routes/localAuthRoutes");
+const passkeyRoutes = require("./routes/passkeyRoutes");
 
 module.exports = async (req, res) => {
 
@@ -50,7 +51,15 @@ module.exports = async (req, res) => {
     return authController.getCurrentUser(req, res);
 }
 
-    if (await localAuthRoutes(req, res, path)) {
+    // SECURITY KEY / PASSKEY ROUTES
+
+if (await passkeyRoutes(req, res, path)) {
+    return;
+}
+
+// LOCAL AUTHENTICATION ROUTES
+
+if (await localAuthRoutes(req, res, path)) {
     return;
 }
 

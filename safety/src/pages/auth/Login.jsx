@@ -14,6 +14,7 @@ import {
   Package,
   ChartColumn,
   MessageSquare,
+  KeyRound,
 } from "lucide-react";
 
 import { useAuth } from "../../contexts/AuthContext";
@@ -52,10 +53,11 @@ export default function Login() {
 
   const {
     login,
+    loginWithSecurityKey,
     isAuthenticated,
     sessionError,
     loading: authLoading,
-  } = useAuth();
+} = useAuth();
 
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
@@ -92,6 +94,53 @@ export default function Login() {
       setLoading(false);
     }
   }
+
+  const securityKeyEnabled =
+    import.meta.env.VITE_WEBAUTHN_ENABLED === "true";
+
+async function handleSecurityKeyLogin() {
+
+    if (loading || !securityKeyEnabled) return;
+
+    setError("");
+    setPassword("");
+    setLoading(true);
+
+    try {
+
+        await loginWithSecurityKey();
+
+        navigate("/", { replace: true });
+
+    } catch (err) {
+
+        if (err.name === "NotAllowedError") {
+
+            setError(
+                "ยกเลิกการยืนยันตัวตน หรือไม่พบ Security Key"
+            );
+
+        } else if (err.status === 503) {
+
+            setError(
+                "ระบบ Security Key ยังไม่เปิดให้บริการ"
+            );
+
+        } else {
+
+            setError(
+                "ไม่สามารถเข้าสู่ระบบด้วย Security Key ได้"
+            );
+
+        }
+
+    } finally {
+
+        setLoading(false);
+
+    }
+
+}
 
   if (authLoading) {
     return (
@@ -275,6 +324,28 @@ export default function Login() {
               )}
             </button>
           </form>
+
+          <div className="erp-login-divider">
+    <span>or</span>
+</div>
+
+<button
+    type="button"
+    className="erp-login-passkey"
+    onClick={handleSecurityKeyLogin}
+    disabled={loading || !securityKeyEnabled}
+>
+    <KeyRound size={20} />
+
+    Sign in with Security Key
+</button>
+
+{!securityKeyEnabled && (
+    <p className="erp-passkey-notice">
+        Security Key authentication is not enabled yet.
+    </p>
+)}
+          
 
           <div className="erp-login-security">
             <ShieldCheck size={17} />

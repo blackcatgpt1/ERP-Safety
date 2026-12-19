@@ -1,3 +1,4 @@
+import AppWorkspace from "../../layouts/AppWorkspace";
 import { useState } from "react";
 
 import {
@@ -1556,7 +1557,8 @@ export default function HumanResourcesPage() {
 
     return (
 
-        <section className="hr-page">
+        <AppWorkspace title="Safety HR" description="Human Resources" icon={Users} groups={menuGroups} active={activePage} onNavigate={navigateTo}>
+    <section className="hr-page">
 
             <div className="hr-header">
 
@@ -1914,6 +1916,7 @@ export default function HumanResourcesPage() {
             )}
 
         </section>
+    </AppWorkspace>
 
     );
 

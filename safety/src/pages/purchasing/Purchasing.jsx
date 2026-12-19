@@ -1,3 +1,4 @@
+import AppWorkspace from "../../layouts/AppWorkspace";
 import { useState } from "react";
 
 import {
@@ -369,7 +370,8 @@ export default function PurchasingPage() {
 
     return (
 
-        <section className="pur-page">
+        <AppWorkspace title="Safety Purchasing" description="Purchase Management" icon={Truck} items={menus} active={activePage} onNavigate={navigateTo}>
+    <section className="pur-page">
 
             {/* Header */}
 
@@ -1092,6 +1094,7 @@ export default function PurchasingPage() {
             )}
 
         </section>
+    </AppWorkspace>
 
     );
 

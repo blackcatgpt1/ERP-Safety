@@ -1,0 +1,735 @@
+/* =========================================
+   DASHBOARD VARIABLES
+========================================= */
+
+.db-page {
+    --db-border: #e2e8f0;
+    --db-muted: #64748b;
+    --db-ink: #142033;
+    --db-blue: #2563eb;
+
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+
+    min-width: 0;
+    width: 100%;
+    color: var(--db-ink);
+}
+
+.db-page * {
+    box-sizing: border-box;
+}
+
+/* =========================================
+   DASHBOARD HEADER
+========================================= */
+
+.db-heading,
+.db-heading-actions,
+.db-section-title,
+.db-panel-head,
+.db-health,
+.db-health > div,
+.db-metric-top,
+.db-bar-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.db-heading h1 {
+    margin: 0 0 8px;
+
+    font-size: clamp(24px, 2.2vw, 32px);
+    font-weight: 700;
+    letter-spacing: -0.6px;
+}
+
+.db-heading p,
+.db-panel-head p {
+    margin: 0;
+    color: var(--db-muted);
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.db-heading-actions {
+    justify-content: flex-end;
+    flex-wrap: wrap;
+}
+
+.db-date {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    color: var(--db-muted);
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+.db-page .db-refresh {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    padding: 10px 15px;
+
+    border: 1px solid var(--db-border);
+    border-radius: 8px;
+
+    background: #ffffff;
+    color: var(--db-ink);
+
+    font: inherit;
+    font-size: 13px;
+
+    cursor: pointer;
+}
+
+.db-page .db-refresh:hover {
+    background: #edf4ff;
+    color: var(--db-blue);
+}
+
+.db-page .db-refresh:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
+
+/* =========================================
+   SYSTEM HEALTH
+========================================= */
+
+.db-health {
+    padding: 12px 16px;
+
+    background: #ffffff;
+
+    border: 1px solid var(--db-border);
+    border-radius: 10px;
+
+    color: var(--db-muted);
+    font-size: 12px;
+    flex-wrap: wrap;
+}
+
+.db-health > div {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+}
+
+.db-health b {
+    color: var(--db-ink);
+}
+
+.db-health svg {
+    color: var(--db-blue);
+}
+
+.db-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.4;
+}
+
+.db-status i {
+    width: 7px;
+    height: 7px;
+
+    border-radius: 50%;
+    background: #94a3b8;
+    flex-shrink: 0;
+}
+
+.db-status.ready {
+    color: #15803d;
+}
+
+.db-status.ready i {
+    background: #22c55e;
+}
+
+.db-status.loading {
+    color: #64748b;
+}
+
+.db-status.denied {
+    color: #a16207;
+}
+
+.db-status.denied i {
+    background: #eab308;
+}
+
+.db-status.error {
+    color: #b91c1c;
+}
+
+.db-status.error i {
+    background: #ef4444;
+}
+
+/* =========================================
+   KPI CARDS
+========================================= */
+
+.db-metrics {
+    display: grid;
+
+    grid-template-columns:
+        repeat(4, minmax(0, 1fr));
+
+    gap: 16px;
+}
+
+.db-metric,
+.db-app,
+.db-panel {
+    min-width: 0;
+
+    border: 1px solid var(--db-border);
+    border-radius: 12px;
+
+    background: #ffffff;
+}
+
+.db-metric,
+.db-app {
+    color: inherit;
+    text-decoration: none;
+
+    transition:
+        border-color 0.18s,
+        box-shadow 0.18s;
+}
+
+.db-metric:hover,
+.db-app:hover {
+    border-color: #93b4fa;
+
+    box-shadow:
+        0 4px 15px #1d4ed810;
+}
+
+.db-metric {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+
+    padding: 19px;
+}
+
+.db-metric-top {
+    margin-bottom: 4px;
+}
+
+.db-metric-label {
+    font-size: 13px;
+    color: var(--db-muted);
+}
+
+.db-metric > strong {
+    font-size: 30px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    line-height: 1.15;
+}
+
+.db-metric small {
+    color: var(--db-muted);
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+/* =========================================
+   ICON COLORS
+========================================= */
+
+.db-icon {
+    display: grid;
+    place-items: center;
+
+    width: 42px;
+    height: 42px;
+
+    flex: 0 0 42px;
+
+    border-radius: 10px;
+}
+
+.db-icon.blue {
+    background: #e8f0ff;
+    color: #2563eb;
+}
+
+.db-icon.purple {
+    background: #f0eaff;
+    color: #7c3aed;
+}
+
+.db-icon.orange {
+    background: #fff1df;
+    color: #c2410c;
+}
+
+.db-icon.green {
+    background: #dcfce7;
+    color: #15803d;
+}
+
+.db-icon.rose {
+    background: #ffe4e6;
+    color: #be123c;
+}
+
+.db-icon.slate {
+    background: #edf2f7;
+    color: #475569;
+}
+
+.db-arrow {
+    color: #94a3b8;
+    flex-shrink: 0;
+}
+
+/* =========================================
+   SECTION TITLE
+========================================= */
+
+.db-section-title h2,
+.db-panel-head h2 {
+    margin: 0;
+
+    font-size: 17px;
+    font-weight: 650;
+}
+
+.db-section-title > span {
+    color: var(--db-muted);
+    font-size: 12px;
+}
+
+/* =========================================
+   APPLICATION CENTER
+========================================= */
+
+.db-apps {
+    display: grid;
+
+    grid-template-columns:
+        repeat(4, minmax(0, 1fr));
+
+    gap: 12px;
+    margin-top: -10px;
+}
+
+.db-app {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+
+    padding: 14px;
+}
+
+.db-app > div {
+    flex: 1;
+    min-width: 0;
+}
+
+.db-app strong,
+.db-app small {
+    display: block;
+}
+
+.db-app strong {
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+.db-app small {
+    margin-top: 4px;
+
+    color: var(--db-muted);
+    font-size: 11px;
+    line-height: 1.4;
+}
+
+/* =========================================
+   DASHBOARD PANELS
+========================================= */
+
+.db-grid {
+    display: grid;
+
+    grid-template-columns:
+        repeat(2, minmax(0, 1fr));
+
+    gap: 16px;
+    align-items: start;
+}
+
+.db-panel {
+    padding: 20px;
+}
+
+.db-panel-head {
+    align-items: flex-start;
+    margin-bottom: 20px;
+}
+
+.db-panel-head p {
+    margin-top: 4px;
+    font-size: 12px;
+}
+
+.db-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+
+    color: var(--db-blue);
+    font-size: 12px;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.db-link:hover {
+    text-decoration: underline;
+}
+
+/* =========================================
+   INLINE STATISTICS
+========================================= */
+
+.db-inline-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+
+    margin-bottom: 20px;
+}
+
+.db-inline-stats > div {
+    flex: 1;
+    min-width: 125px;
+
+    padding: 13px;
+
+    background: #f6f8fc;
+    border-radius: 8px;
+}
+
+.db-inline-stats small {
+    display: block;
+
+    margin-bottom: 7px;
+
+    color: var(--db-muted);
+    font-size: 11px;
+}
+
+.db-inline-stats strong {
+    font-size: 19px;
+    overflow-wrap: anywhere;
+}
+
+/* =========================================
+   BAR CHART
+========================================= */
+
+.db-bars {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.db-bar-label {
+    margin-bottom: 6px;
+
+    font-size: 12px;
+}
+
+.db-bar-label span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.db-track {
+    height: 8px;
+
+    background: #edf1f6;
+    border-radius: 8px;
+
+    overflow: hidden;
+}
+
+.db-track span {
+    display: block;
+
+    height: 100%;
+
+    border-radius: 8px;
+    background: var(--db-blue);
+}
+
+.db-track .green {
+    background: #22c55e;
+}
+
+.db-track .orange {
+    background: #f59e0b;
+}
+
+.db-track .rose {
+    background: #ef4444;
+}
+
+.db-track .slate {
+    background: #94a3b8;
+}
+
+.db-track .purple {
+    background: #8b5cf6;
+}
+
+/* =========================================
+   CRM STATISTICS
+========================================= */
+
+.db-crm-stats {
+    display: grid;
+
+    grid-template-columns:
+        repeat(2, minmax(0, 1fr));
+
+    gap: 12px;
+}
+
+.db-crm-stats > div {
+    padding: 16px;
+
+    border-radius: 8px;
+    background: #f6f8fc;
+}
+
+.db-crm-stats span {
+    display: block;
+
+    margin-bottom: 6px;
+
+    font-size: 12px;
+    color: var(--db-muted);
+}
+
+.db-crm-stats strong {
+    font-size: 25px;
+}
+
+/* =========================================
+   DATA CONNECTIONS
+========================================= */
+
+.db-connections > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+
+    padding: 12px 0;
+
+    border-bottom: 1px solid #edf1f6;
+
+    font-size: 13px;
+}
+
+.db-connections > div:last-child {
+    border-bottom: 0;
+}
+
+.db-note {
+    margin: 14px 0 0;
+
+    color: var(--db-muted);
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+/* =========================================
+   DASHBOARD TABLE
+========================================= */
+
+.db-table-scroll {
+    overflow: auto;
+}
+
+.db-page .db-table {
+    width: 100%;
+
+    border-collapse: collapse;
+    font-size: 12px;
+}
+
+.db-page .db-table th,
+.db-page .db-table td {
+    padding: 12px 10px;
+
+    border-bottom: 1px solid #edf1f6;
+
+    text-align: left;
+    white-space: normal;
+    vertical-align: middle;
+}
+
+.db-page .db-table th {
+    background: #f7f9fc;
+
+    color: var(--db-muted);
+    font-size: 11px;
+    font-weight: 600;
+}
+
+/* =========================================
+   STATUS TAGS
+========================================= */
+
+.db-tag {
+    display: inline-block;
+
+    padding: 4px 8px;
+
+    border-radius: 5px;
+
+    font-size: 11px;
+    white-space: nowrap;
+}
+
+.db-tag.out {
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+.db-tag.low {
+    background: #fef3c7;
+    color: #a16207;
+}
+
+/* =========================================
+   EMPTY STATE
+========================================= */
+
+.db-empty {
+    display: grid;
+    place-items: center;
+
+    min-height: 115px;
+    padding: 16px;
+
+    border: 1px dashed var(--db-border);
+    border-radius: 8px;
+
+    background: #f8fafc;
+
+    color: var(--db-muted);
+    text-align: center;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+/* =========================================
+   LOADING ANIMATION
+========================================= */
+
+.db-spin {
+    animation: db-spin 1s linear infinite;
+}
+
+@keyframes db-spin {
+
+    to {
+        transform: rotate(360deg);
+    }
+
+}
+
+/* =========================================
+   RESPONSIVE
+========================================= */
+
+@media (max-width: 1350px) {
+
+    .db-apps {
+        grid-template-columns:
+            repeat(3, minmax(0, 1fr));
+    }
+
+}
+
+@media (max-width: 1050px) {
+
+    .db-metrics,
+    .db-apps {
+        grid-template-columns:
+            repeat(2, minmax(0, 1fr));
+    }
+
+    .db-grid {
+        grid-template-columns: 1fr;
+    }
+
+}
+
+@media (max-width: 620px) {
+
+    .db-heading {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .db-heading-actions {
+        justify-content: flex-start;
+    }
+
+    .db-metrics,
+    .db-apps {
+        grid-template-columns: 1fr;
+    }
+
+    .db-panel {
+        padding: 15px;
+    }
+
+    .db-panel-head {
+        flex-wrap: wrap;
+    }
+
+    .db-metric > strong {
+        font-size: 26px;
+    }
+
+    .db-section-title {
+        flex-wrap: wrap;
+        align-items: flex-start;
+    }
+
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    .db-page *,
+    .db-page *::before,
+    .db-page *::after {
+
+        animation: none !important;
+        transition: none !important;
+
+    }
+
+}

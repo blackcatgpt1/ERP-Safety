@@ -1,3 +1,4 @@
+import AppWorkspace from "../../layouts/AppWorkspace";
 import { useState } from "react";
 
 import {
@@ -529,7 +530,8 @@ export default function Reports() {
 
     return (
 
-        <section className="rpt-page">
+        <AppWorkspace title="Safety Reports" description="Report Management" icon={BarChart3} items={menus} active={activePage} onNavigate={navigateTo}>
+    <section className="rpt-page">
 
             {/* Header */}
 
@@ -1157,6 +1159,7 @@ export default function Reports() {
             )}
 
         </section>
+    </AppWorkspace>
 
     );
 

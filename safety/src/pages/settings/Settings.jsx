@@ -1,3 +1,4 @@
+import AppWorkspace from "../../layouts/AppWorkspace";
 import { useState } from "react";
 import SecurityKeys from "./SecurityKeys";
 
@@ -687,6 +688,7 @@ export default function SettingsPage() {
     ========================================= */
 
   return (
+    <AppWorkspace title="Safety Settings" description="System Configuration" icon={Settings} groups={groups} active={activeMenu} onNavigate={selectMenu}>
     <section className="set-page">
       {/* Page Header */}
 
@@ -1040,5 +1042,6 @@ export default function SettingsPage() {
         </main>
       </div>
     </section>
+    </AppWorkspace>
   );
 }

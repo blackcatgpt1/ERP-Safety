@@ -1,3 +1,4 @@
+import AppWorkspace from "../../layouts/AppWorkspace";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
@@ -179,6 +180,7 @@ export default function InventoryPage() {
   }
 
   return (
+    <AppWorkspace title="Safety Inventory" description="Inventory Management" icon={Package} items={[{ id: "products", name: "Products", icon: Package }]} active="products">
     <section className="inv-page">
 
       <div className="inv-header">
@@ -519,5 +521,6 @@ export default function InventoryPage() {
       </dialog>
 
     </section>
+    </AppWorkspace>
   );
 }

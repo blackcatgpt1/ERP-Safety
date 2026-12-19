@@ -1,3 +1,4 @@
+import AppWorkspace from "../../layouts/AppWorkspace";
 import { useState } from "react";
 
 import {
@@ -173,7 +174,8 @@ export default function AccountingPage() {
 
     return (
 
-        <section className="acc-page">
+        <AppWorkspace title="Safety Accounting" description="Financial Management" icon={Wallet} items={menus} active={activePage} onNavigate={setActivePage}>
+    <section className="acc-page">
 
             {/* Header */}
 
@@ -466,6 +468,7 @@ export default function AccountingPage() {
             )}
 
         </section>
+    </AppWorkspace>
 
     );
 

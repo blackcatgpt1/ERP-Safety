@@ -1,4 +1,5 @@
 import { useState } from "react";
+import AppWorkspace from "../../layouts/AppWorkspace";
 
 import {
   Warehouse,
@@ -58,6 +59,15 @@ function WarehousePage() {
   );
 
   return (
+
+    <AppWorkspace
+        title="Safety Warehouse"
+        description="Warehouse Management"
+        icon={Warehouse}
+        items={menus}
+        active={activePage}
+        onNavigate={setActivePage}
+    >
 
     <div className="wh-page">
 
@@ -244,9 +254,11 @@ function WarehousePage() {
       )}
 
     </div>
-
+</AppWorkspace>
   );
+  
 
 }
+
 
 export default WarehousePage;

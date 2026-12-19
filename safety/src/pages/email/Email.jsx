@@ -1,3 +1,4 @@
+import AppWorkspace from "../../layouts/AppWorkspace";
 
 import { useState } from "react";
 
@@ -783,7 +784,8 @@ export default function EmailPage() {
 
     return (
 
-        <section className="em-page">
+        <AppWorkspace title="Safety Email" description="Email Management" icon={Mail} groups={[{ name: "MAILBOX", items: mailboxMenus.map(menu => ({ ...menu, badge: menu.id === "inbox" ? unreadCount : menu.id === "drafts" ? draftCount : 0 })) }, { name: "MANAGEMENT", items: managementMenus }]} active={activePage} onNavigate={navigateTo}>
+    <section className="em-page">
 
             {/* HEADER */}
 
@@ -1651,6 +1653,7 @@ export default function EmailPage() {
             )}
 
         </section>
+    </AppWorkspace>
 
     );
 

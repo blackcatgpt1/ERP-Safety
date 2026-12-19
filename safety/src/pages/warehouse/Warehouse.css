@@ -1,0 +1,255 @@
+.wh-page {
+    width: 100%;
+    color: #172033;
+}
+
+/* Header */
+
+.wh-header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 25px;
+}
+
+.wh-header-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 58px;
+    height: 58px;
+    background: #e8efff;
+    color: #2563eb;
+    border-radius: 12px;
+    flex-shrink: 0;
+}
+
+.wh-header h1 {
+    font-size: 26px;
+    margin: 0 0 6px;
+}
+
+.wh-header p {
+    color: #64748b;
+    font-size: 14px;
+    margin: 0;
+}
+
+/* Navigation */
+
+.wh-navigation {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding: 10px;
+    margin-bottom: 24px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+}
+
+.wh-nav-button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+    padding: 11px 14px;
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+    color: #64748b;
+    font-size: 13px;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.wh-nav-button:hover {
+    background: #f1f5f9;
+    color: #2563eb;
+}
+
+.wh-nav-button.active {
+    background: #2563eb;
+    color: #ffffff;
+}
+
+/* Statistics */
+
+.wh-stats-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 18px;
+    margin-bottom: 24px;
+}
+
+.wh-stat-card {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    padding: 22px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+}
+
+.wh-stat-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 10px;
+    flex-shrink: 0;
+}
+
+.wh-stat-icon.blue {
+    background: #dbeafe;
+    color: #2563eb;
+}
+
+.wh-stat-icon.green {
+    background: #dcfce7;
+    color: #16a34a;
+}
+
+.wh-stat-icon.purple {
+    background: #ede9fe;
+    color: #7c3aed;
+}
+
+.wh-stat-icon.orange {
+    background: #ffedd5;
+    color: #ea580c;
+}
+
+.wh-stat-card span {
+    font-size: 13px;
+    color: #64748b;
+}
+
+.wh-stat-card h2 {
+    margin: 8px 0 0;
+    font-size: 27px;
+}
+
+/* Panels */
+
+.wh-panel {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 22px;
+    margin-bottom: 24px;
+}
+
+.wh-panel h3 {
+    margin: 0 0 20px;
+    font-size: 18px;
+}
+
+/* Quick Navigation */
+
+.wh-operations {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+    gap: 14px;
+}
+
+.wh-operation-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 16px;
+    min-height: 115px;
+    padding: 20px 12px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 9px;
+    color: #2563eb;
+    transition: 0.2s;
+}
+
+.wh-operation-card span {
+    font-size: 13px;
+    color: #475569;
+}
+
+.wh-operation-card:hover {
+    background: #eff6ff;
+    border-color: #2563eb;
+}
+
+/* Table */
+
+.wh-table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.wh-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.wh-table th {
+    background: #f8fafc;
+    color: #64748b;
+    padding: 15px;
+    text-align: left;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+/* Empty State */
+
+.wh-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 240px;
+    color: #94a3b8;
+    text-align: center;
+    padding: 25px 15px;
+}
+
+.wh-empty h4 {
+    margin: 15px 0 8px;
+    color: #475569;
+}
+
+.wh-empty p {
+    font-size: 13px;
+    color: #94a3b8;
+    white-space: normal;
+    margin: 0;
+}
+
+/* Responsive */
+
+@media (max-width: 1200px) {
+
+    .wh-stats-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+}
+
+@media (max-width: 600px) {
+
+    .wh-stats-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .wh-header h1 {
+        font-size: 20px;
+    }
+
+    .wh-panel {
+        padding: 15px;
+    }
+
+}

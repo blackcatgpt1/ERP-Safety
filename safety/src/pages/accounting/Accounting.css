@@ -1,0 +1,340 @@
+.acc-page {
+    width: 100%;
+    min-width: 0;
+    color: #172033;
+}
+
+/* Page Header */
+
+.acc-header {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    margin-bottom: 24px;
+}
+
+.acc-header-icon {
+    width: 56px;
+    height: 56px;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    background: #e8efff;
+    color: #2563eb;
+    border-radius: 12px;
+}
+
+.acc-header h1 {
+    font-size: 27px;
+    margin: 0 0 6px;
+}
+
+.acc-header p {
+    font-size: 14px;
+    color: #64748b;
+    margin: 0;
+}
+
+/* Navigation */
+
+.acc-navigation {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 10px;
+    margin-bottom: 18px;
+    overflow-x: auto;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+}
+
+.acc-nav-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 11px 14px;
+    color: #64748b;
+    background: transparent;
+    border: none;
+    border-radius: 7px;
+    font-size: 13px;
+    white-space: nowrap;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.acc-nav-button:hover {
+    background: #eff6ff;
+    color: #2563eb;
+}
+
+.acc-nav-button.active {
+    background: #2563eb;
+    color: #ffffff;
+}
+
+/* API Status */
+
+.acc-notice {
+    margin-bottom: 20px;
+    padding: 12px 16px;
+    background: #eff6ff;
+    color: #475f91;
+    border: 1px solid #dbeafe;
+    border-radius: 8px;
+    font-size: 13px;
+}
+
+/* Statistics */
+
+.acc-stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 18px;
+    margin-bottom: 24px;
+}
+
+.acc-stat-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 15px;
+    padding: 22px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+}
+
+.acc-stat-icon {
+    width: 48px;
+    height: 48px;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    border-radius: 10px;
+}
+
+.acc-stat-icon.green {
+    background: #dcfce7;
+    color: #16a34a;
+}
+
+.acc-stat-icon.red {
+    background: #fee2e2;
+    color: #dc2626;
+}
+
+.acc-stat-icon.blue {
+    background: #dbeafe;
+    color: #2563eb;
+}
+
+.acc-stat-icon.orange {
+    background: #ffedd5;
+    color: #ea580c;
+}
+
+.acc-stat-content span {
+    font-size: 13px;
+    color: #64748b;
+}
+
+.acc-stat-content h2 {
+    margin: 10px 0;
+    font-size: 27px;
+    color: #172033;
+}
+
+.acc-stat-content small {
+    color: #94a3b8;
+    font-size: 12px;
+}
+
+/* Panels */
+
+.acc-panel {
+    min-width: 0;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 22px;
+    margin-bottom: 24px;
+}
+
+.acc-panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+}
+
+.acc-panel-header h3 {
+    font-size: 18px;
+    margin: 0;
+}
+
+/* Accounting Operations */
+
+.acc-operations {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.acc-operation-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 75px;
+    padding: 14px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 9px;
+    color: #334155;
+    text-align: left;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.acc-operation-card:hover {
+    background: #eff6ff;
+    border-color: #2563eb;
+    color: #2563eb;
+}
+
+.acc-operation-icon {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    background: #e8efff;
+    color: #2563eb;
+    border-radius: 8px;
+    flex-shrink: 0;
+}
+
+.acc-operation-card span {
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.5;
+}
+
+.acc-arrow {
+    margin-left: auto;
+    flex-shrink: 0;
+    color: #94a3b8;
+}
+
+/* Overview */
+
+.acc-overview-grid {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr;
+    gap: 20px;
+}
+
+/* Tables */
+
+.acc-table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.acc-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.acc-table th {
+    color: #64748b;
+    background: #f8fafc;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 14px;
+    white-space: nowrap;
+}
+
+.acc-table td {
+    padding: 14px;
+    font-size: 13px;
+}
+
+/* Empty State */
+
+.acc-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 250px;
+    text-align: center;
+    color: #94a3b8;
+    padding: 25px 15px;
+}
+
+.acc-empty h4 {
+    margin: 15px 0 8px;
+    color: #475569;
+    font-size: 15px;
+}
+
+.acc-empty p {
+    font-size: 13px;
+    white-space: normal;
+    margin: 0;
+}
+
+/* Buttons */
+
+.acc-back-button {
+    padding: 9px 14px;
+    background: #ffffff;
+    border: 1px solid #dbe2ea;
+    border-radius: 7px;
+    color: #475569;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.acc-back-button:hover {
+    background: #eff6ff;
+    color: #2563eb;
+}
+
+/* Responsive */
+
+@media (max-width: 1300px) {
+
+    .acc-stats,
+    .acc-operations {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+}
+
+@media (max-width: 850px) {
+
+    .acc-overview-grid {
+        grid-template-columns: 1fr;
+    }
+
+}
+
+@media (max-width: 600px) {
+
+    .acc-stats,
+    .acc-operations {
+        grid-template-columns: 1fr;
+    }
+
+    .acc-header h1 {
+        font-size: 21px;
+    }
+
+    .acc-panel {
+        padding: 15px;
+    }
+
+}

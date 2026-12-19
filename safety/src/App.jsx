@@ -16,6 +16,14 @@ import Login from "./pages/auth/Login";
 import { AuthProvider } from "./contexts/AuthContext";
 import ProtectedRoute from "./components/ProtectedRoute";
 import UserProfile from "./components/profile/UserProfile";
+import WarehousePage from "./pages/warehouse/Warehouse";
+import InventoryPage from "./pages/inventory/Inventory";
+import AccountingPage from "./pages/accounting/Accounting";
+import PurchasingPage from "./pages/purchasing/Purchasing";
+import Reports from "./pages/reports/Reports";
+import SettingsPage from "./pages/settings/Settings";
+import HumanResourcesPage from "./pages/hr/HumanResources";
+import EmailPage from "./pages/email/Email";
 import {
   LayoutDashboard,
   Package,
@@ -217,6 +225,16 @@ function Inventory() {
 }
 
 function ModulePage({ name }) {
+  if (name === "Warehouse") {
+    return <WarehousePage />;
+}
+if (name === "Accounting") {
+        return <AccountingPage />;
+    }
+if (name === "Purchasing") {
+    return <PurchasingPage />;
+}
+
   return (
     <>
       <h1>{name}</h1>
@@ -308,8 +326,12 @@ function ERPLayout() {
           <Routes>
             <Route path="/" element={<Dashboard />} />
 
-            <Route path="/inventory" element={<Inventory />} />
+            <Route path="/inventory" element={<InventoryPage />} />
             <Route path="/sales" element={<CRM />} />
+            <Route path="/reports" element={<Reports />} />
+            <Route path="/settings" element={<SettingsPage />} />
+            <Route path="/hr" element={<HumanResourcesPage />} />
+            <Route path="/email" element={<EmailPage />} />
 
             {menus
               .slice(2)

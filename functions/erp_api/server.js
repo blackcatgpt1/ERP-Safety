@@ -1,7 +1,17 @@
 const http = require("node:http");
 const handler = require("./index");
 
-const PORT = 3000;
+const PORT = Number(process.env.PORT || 3000);
+
+const HOST =
+    process.env.HOST ||
+    (
+        process.env.RENDER === "true" ||
+        process.env.NODE_ENV === "production"
+            ? "0.0.0.0"
+            : "127.0.0.1"
+    );
+    
 const PREFIX = "/server/erp_api";
 
 const server = http.createServer(async (req, res) => {
@@ -39,7 +49,7 @@ const server = http.createServer(async (req, res) => {
 
 });
 
-server.listen(PORT, "127.0.0.1", () => {
+server.listen(PORT, HOST, () => {
 
     console.log("==================================");
     console.log("Safety ERP Backend");

@@ -2,6 +2,16 @@
 # SAFETY ERP - NETLIFY CONFIGURATION
 # =========================================
 
+# Frontend Build Configuration
+[build]
+  base = "safety"
+  command = "npm run build"
+  publish = "dist"
+
+# =========================================
+# BACKEND API - RENDER
+# =========================================
+
 # Render Backend API - Root
 [[redirects]]
   from = "/server/erp_api"
@@ -23,7 +33,10 @@
   status = 200
   force = true
 
-# SPA routes
+# =========================================
+# REACT ROUTER - SPA
+# =========================================
+
 [[redirects]]
   from = "/*"
   to = "/index.html"

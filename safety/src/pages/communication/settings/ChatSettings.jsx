@@ -1,4 +1,7 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { CurrentUserAvatar } from "../../../components/UserAvatar";
+import AvatarEditor from "../../../components/profile/AvatarEditor";
+
 import {
   User,
   Palette,
@@ -6,19 +9,32 @@ import {
   Bell,
   Shield,
   Hash,
-  Globe,
   X,
   Moon,
   Sun,
   Monitor,
   RotateCcw,
   Check,
+  Search,
+  Settings,
+  Eye,
+  ChevronRight,
+  Info,
+  Type,
+  Send,
+  Keyboard,
+  Accessibility,
+  CircleHelp,
 } from "lucide-react";
 
 import "./ChatSettings.css";
 
+// =========================================
+// DEFAULT SETTINGS
+// =========================================
+
 export const defaultSettings = {
-  theme: "dark",
+  theme: "light",
   accent: "#208c83",
   background: "",
   sidebar: "",
@@ -28,43 +44,248 @@ export const defaultSettings = {
   notifications: true,
   enterToSend: true,
   showTime: true,
+  showAvatars: true,
+  messageStyle: "bubble",
+  reduceMotion: false,
   language: "th",
-  displayName: "Safety ERP User",
   status: "Online",
 };
 
+// =========================================
+// SETTINGS MENUS
+// =========================================
+
 const menuItems = [
-  { id: "profile", name: "โปรไฟล์", icon: User },
-  { id: "appearance", name: "ธีมและการแสดงผล", icon: Palette },
-  { id: "chat", name: "ตั้งค่าแชต", icon: MessageSquare },
-  { id: "notifications", name: "การแจ้งเตือน", icon: Bell },
-  { id: "privacy", name: "ความเป็นส่วนตัว", icon: Shield },
-  { id: "room", name: "ตั้งค่าห้องสนทนา", icon: Hash },
-  { id: "language", name: "ภาษา", icon: Globe },
+  {
+    id: "profile",
+    name: "ข้อมูลส่วนบุคคล",
+    icon: User,
+    hint: "บัญชี ERP ชื่อ อีเมล สถานะ",
+  },
+  {
+    id: "appearance",
+    name: "การแสดงผล",
+    icon: Palette,
+    hint: "ธีม สี ขนาดตัวอักษร ความหนาแน่น",
+  },
+  {
+    id: "chat",
+    name: "ข้อความและแชต",
+    icon: MessageSquare,
+    hint: "ส่งข้อความ Enter เวลา รูปโปรไฟล์ บับเบิล",
+  },
+  {
+    id: "notifications",
+    name: "การแจ้งเตือน",
+    icon: Bell,
+    hint: "เสียง การแจ้งเตือน",
+  },
+  {
+    id: "privacy",
+    name: "ความเป็นส่วนตัว",
+    icon: Shield,
+    hint: "สิทธิ์ ความปลอดภัย ข้อมูล",
+  },
+  {
+    id: "room",
+    name: "ห้องสนทนา",
+    icon: Hash,
+    hint: "ชื่อห้อง ปักหมุด เก็บถาวร ลบ แชนแนล",
+  },
+  {
+    id: "accessibility",
+    name: "การเข้าถึง",
+    icon: Accessibility,
+    hint: "ลดภาพเคลื่อนไหว ทางลัด คีย์บอร์ด",
+  },
 ];
 
+// =========================================
+// THEME COLORS
+// =========================================
+
 const colors = [
-  "#208c83",
-  "#2563eb",
-  "#7c3aed",
-  "#db2777",
-  "#dc2626",
-  "#ea580c",
-  "#ca8a04",
-  "#16a34a",
-  "#0891b2",
-  "#64748b",
+  ["#208c83", "เขียวอมฟ้า"],
+  ["#2563eb", "น้ำเงิน"],
+  ["#7c3aed", "ม่วง"],
+  ["#db2777", "ชมพู"],
+  ["#ea580c", "ส้ม"],
+  ["#16a34a", "เขียว"],
+  ["#64748b", "เทา"],
 ];
+
+// =========================================
+// SETTINGS PANEL
+// =========================================
+
+function Panel({ title, description, children }) {
+  return (
+    <section className="cs-panel">
+      <div className="cs-panel-heading">
+        <h3>{title}</h3>
+
+        {description && <p>{description}</p>}
+      </div>
+
+      {children}
+    </section>
+  );
+}
+
+// =========================================
+// TOGGLE SWITCH
+// =========================================
+
+function Toggle({ label, description, value, onChange }) {
+  return (
+    <div className="cs-setting-row">
+      <div>
+        <strong>{label}</strong>
+
+        {description && <p>{description}</p>}
+      </div>
+
+      <button
+        type="button"
+        role="switch"
+        aria-checked={Boolean(value)}
+        aria-label={label}
+        className={`cs-toggle ${value ? "active" : ""}`}
+        onClick={() => onChange(!value)}
+      >
+        <span />
+      </button>
+    </div>
+  );
+}
+
+// =========================================
+// INFORMATION NOTE
+// =========================================
+
+function Note({ children }) {
+  return (
+    <div className="cs-note">
+      <Info size={17} />
+
+      <span>{children}</span>
+    </div>
+  );
+}
+
+// =========================================
+// THEME PREVIEW
+// =========================================
+
+function ThemePreview({ theme }) {
+  return (
+    <div aria-hidden="true" className={`cs-theme-preview cs-preview-${theme}`}>
+      <div className="cs-preview-rail">
+        <i />
+        <i />
+        <i />
+      </div>
+
+      <div className="cs-preview-side">
+        <i />
+        <i />
+        <i />
+        <i />
+      </div>
+
+      <div className="cs-preview-main">
+        <b />
+        <i />
+        <i />
+        <em />
+      </div>
+    </div>
+  );
+}
+
+// =========================================
+// MAIN CHAT SETTINGS
+// =========================================
 
 export default function ChatSettings({
   settings,
   setSettings,
   activeRoom,
+  initialTab = "appearance",
   onUpdateRoom,
   onDeleteRoom,
   onClose,
+  user,
 }) {
-  const [activeTab, setActiveTab] = useState("appearance");
+  const [avatarOpen, setAvatarOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState(() =>
+    menuItems.some((item) => item.id === initialTab)
+      ? initialTab
+      : "appearance",
+  );
+
+  const [query, setQuery] = useState("");
+
+  const [roomName, setRoomName] = useState(activeRoom?.name || "");
+
+  const [roomError, setRoomError] = useState("");
+
+  const dialogRef = useRef(null);
+  const bodyRef = useRef(null);
+
+  // =========================================
+  // OPEN SETTINGS DIALOG
+  // =========================================
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+
+    if (!dialog) return;
+
+    dialog.showModal();
+
+    return () => {
+      if (dialog.open) {
+        dialog.close();
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    bodyRef.current?.scrollTo({
+      top: 0,
+    });
+  }, [activeTab]);
+
+  useEffect(() => {
+    setRoomName(activeRoom?.name || "");
+  }, [activeRoom?.id, activeRoom?.name]);
+
+  // =========================================
+  // ACCOUNT INFORMATION
+  // =========================================
+
+  const accountName =
+    `${user?.first_name || ""} ${user?.last_name || ""}`.trim() ||
+    user?.username ||
+    "Safety ERP User";
+
+  const isLight =
+    settings.theme === "light" ||
+    (settings.theme === "system" &&
+      !window.matchMedia("(prefers-color-scheme: dark)").matches);
+
+  const currentMenu = menuItems.find((item) => item.id === activeTab);
+
+  const visibleMenus = menuItems.filter((item) =>
+    `${item.name} ${item.hint}`
+      .toLowerCase()
+      .includes(query.trim().toLowerCase()),
+  );
+
+  // =========================================
+  // UPDATE SETTINGS
+  // =========================================
 
   function update(key, value) {
     setSettings((previous) => ({
@@ -73,329 +294,549 @@ export default function ChatSettings({
     }));
   }
 
-  function Toggle({ label, description, value, onChange }) {
-    return (
-      <div className="cs-setting-row">
+  // =========================================
+  // RESET APPEARANCE
+  // =========================================
+
+  function resetAppearance() {
+    setSettings((previous) => ({
+      ...previous,
+      theme: defaultSettings.theme,
+      accent: defaultSettings.accent,
+      background: "",
+      sidebar: "",
+      fontSize: defaultSettings.fontSize,
+      density: defaultSettings.density,
+    }));
+  }
+
+  // =========================================
+  // RENDER
+  // =========================================
+
+  return (
+    <dialog
+      ref={dialogRef}
+      className="cs-window"
+      aria-labelledby="cs-title"
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+    >
+      {/* WINDOW HEADER */}
+
+      <header className="cs-window-header">
+        <div className="cs-title-icon">
+          <Settings size={22} />
+        </div>
+
         <div>
-          <strong>{label}</strong>
-          <p>{description}</p>
+          <h2 id="cs-title">โปรไฟล์และการตั้งค่า</h2>
+
+          <small>Safety Chat</small>
         </div>
 
         <button
           type="button"
-          role="switch"
-          aria-checked={Boolean(value)}
-          aria-label={label}
-          className={`cs-toggle ${value ? "active" : ""}`}
-          onClick={() => onChange(!value)}
+          className="cs-close"
+          onClick={onClose}
+          aria-label="ปิดการตั้งค่า"
         >
-          <span />
+          <X size={23} />
         </button>
-      </div>
-    );
-  }
+      </header>
 
-  return (
-    <div className="cs-overlay">
-      <div className="cs-window" role="dialog" aria-label="Chat Settings">
+      <div className="cs-layout">
+        {/* SIDEBAR */}
 
         <aside className="cs-sidebar">
+          <label className="cs-search">
+            <Search size={17} />
 
-          <div className="cs-sidebar-title">
-            <h2>Settings</h2>
-            <small>Safety Chat</small>
+            <input
+              aria-label="ค้นหาการตั้งค่า"
+              placeholder="ค้นหาการตั้งค่า"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </label>
+
+          <nav aria-label="หมวดการตั้งค่า">
+            {visibleMenus.map(({ id, name, icon: Icon }) => (
+              <button
+                type="button"
+                key={id}
+                className={`cs-menu ${activeTab === id ? "active" : ""}`}
+                aria-current={activeTab === id ? "page" : undefined}
+                onClick={() => setActiveTab(id)}
+              >
+                <Icon size={19} />
+
+                <span>{name}</span>
+
+                <ChevronRight className="cs-menu-chevron" size={15} />
+              </button>
+            ))}
+
+            {!visibleMenus.length && (
+              <p className="cs-no-results">ไม่พบเมนูที่ค้นหา</p>
+            )}
+          </nav>
+
+          <div className="cs-sidebar-foot">
+            <CircleHelp size={16} />
+            การตั้งค่าบนอุปกรณ์นี้
           </div>
-
-          {menuItems.map(({ id, name, icon: Icon }) => (
-            <button
-              key={id}
-              className={`cs-menu ${
-                activeTab === id ? "active" : ""
-              }`}
-              onClick={() => setActiveTab(id)}
-            >
-              <Icon size={18} />
-              <span>{name}</span>
-            </button>
-          ))}
-
         </aside>
 
+        {/* MAIN CONTENT */}
+
         <section className="cs-content">
-
-          <header className="cs-header">
+          <header className="cs-section-header">
             <div>
-              <h2>
-                {menuItems.find((item) => item.id === activeTab)?.name}
-              </h2>
-              <small>จัดการการตั้งค่า Safety Chat</small>
+              <h2>{currentMenu?.name}</h2>
+              <p>{currentMenu?.hint}</p>
             </div>
-
-            <button onClick={onClose} aria-label="ปิดการตั้งค่า">
-              <X size={22} />
-            </button>
           </header>
 
-          <div className="cs-body">
+          <div className="cs-body" ref={bodyRef}>
+            {/* =========================================
+                PROFILE SETTINGS
+            ========================================= */}
+
+            {activeTab === "profile" && (
+              <>
+                <Panel title="บัญชี Safety ERP">
+                  <div className="cs-profile-card">
+                    <div className="cs-profile-avatar-wrapper">
+                      <CurrentUserAvatar size={64} />
+
+                      <button
+                        type="button"
+                        className="cs-change-avatar"
+                        onClick={() => setAvatarOpen(true)}
+                      >
+                        เปลี่ยนรูป
+                      </button>
+
+                      {avatarOpen && (
+                        <AvatarEditor onClose={() => setAvatarOpen(false)} />
+                      )}
+                    </div>
+
+                    <div>
+                      <strong>{accountName}</strong>
+
+                      <p>{user?.email || "ไม่ระบุอีเมล"}</p>
+                    </div>
+
+                    <span className="cs-role">
+                      {user?.isSuperAdmin
+                        ? "Super Admin"
+                        : user?.roles?.[0]?.role_name || "Employee"}
+                    </span>
+                  </div>
+
+                  <div className="cs-field">
+                    <span>ชื่อผู้ใช้</span>
+
+                    <strong>{user?.username || "—"}</strong>
+                  </div>
+
+                  <div className="cs-field">
+                    <span>รหัสผู้ใช้</span>
+
+                    <strong>{user?.id != null ? String(user.id) : "—"}</strong>
+                  </div>
+
+                  <Note>
+                    ข้อมูลบัญชีมาจาก ERP ที่เข้าสู่ระบบอยู่
+                    ไม่สามารถแก้ไขตัวตนผ่านหน้า Chat นี้
+                  </Note>
+                </Panel>
+
+                <Panel
+                  title="สถานะของฉัน"
+                  description="ใช้แสดงสถานะบนหน้าจอนี้ ยังไม่ซิงค์กับผู้ใช้อื่น"
+                >
+                  <div className="cs-status-grid">
+                    {[
+                      ["Online", "ว่าง"],
+                      ["Away", "ไม่อยู่"],
+                      ["Busy", "ไม่ว่าง"],
+                      ["Offline", "ออฟไลน์"],
+                    ].map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        aria-pressed={settings.status === id}
+                        className={`cs-choice ${
+                          settings.status === id ? "active" : ""
+                        }`}
+                        onClick={() => update("status", id)}
+                      >
+                        <i
+                          className={`cs-status-indicator sc-status-${id.toLowerCase()}`}
+                        />
+
+                        {label}
+
+                        {settings.status === id && <Check size={16} />}
+                      </button>
+                    ))}
+                  </div>
+                </Panel>
+              </>
+            )}
+
+            {/* =========================================
+                APPEARANCE SETTINGS
+            ========================================= */}
 
             {activeTab === "appearance" && (
               <>
-                <h3>Theme Mode</h3>
-
-                <div className="cs-theme-grid">
-                  {[
-                    { id: "light", name: "Light", icon: Sun },
-                    { id: "dark", name: "Dark", icon: Moon },
-                    { id: "system", name: "System", icon: Monitor },
-                  ].map(({ id, name, icon: Icon }) => (
-                    <button
-                      key={id}
-                      className={`cs-theme-card ${
-                        settings.theme === id ? "active" : ""
-                      }`}
-                      onClick={() => update("theme", id)}
-                    >
-                      <Icon size={28} />
-                      <span>{name}</span>
-                    </button>
-                  ))}
-                </div>
-
-                <h3>Accent Color</h3>
-
-                <div className="cs-colors">
-                  {colors.map((color) => (
-                    <button
-                      key={color}
-                      title={color}
-                      aria-label={`เลือกสี ${color}`}
-                      style={{ background: color }}
-                      onClick={() => update("accent", color)}
-                    >
-                      {settings.accent === color && (
-                        <Check size={18} color="#ffffff" />
-                      )}
-                    </button>
-                  ))}
-
-                  <input
-                    type="color"
-                    aria-label="กำหนดสีเอง"
-                    value={settings.accent}
-                    onChange={(e) =>
-                      update("accent", e.target.value)
-                    }
-                  />
-                </div>
-
-                <h3>Custom Colors</h3>
-
-                <div className="cs-setting-row">
-                  <span>สีพื้นหลังพื้นที่สนทนา</span>
-
-                  <input
-                    type="color"
-                    value={settings.background || "#151e29"}
-                    onChange={(e) =>
-                      update("background", e.target.value)
-                    }
-                  />
-                </div>
-
-                <div className="cs-setting-row">
-                  <span>สี Sidebar</span>
-
-                  <input
-                    type="color"
-                    value={settings.sidebar || "#192b3c"}
-                    onChange={(e) =>
-                      update("sidebar", e.target.value)
-                    }
-                  />
-                </div>
-
-                <h3>Font Size</h3>
-
-                <div className="cs-range">
-                  <input
-                    type="range"
-                    min="12"
-                    max="20"
-                    value={settings.fontSize}
-                    onChange={(e) =>
-                      update("fontSize", Number(e.target.value))
-                    }
-                  />
-
-                  <strong>{settings.fontSize}px</strong>
-                </div>
-
-                <h3>Display Density</h3>
-
-                <select
-                  value={settings.density}
-                  onChange={(e) =>
-                    update("density", e.target.value)
-                  }
+                <Panel
+                  title="ธีม"
+                  description="เลือกโหมดที่เหมาะกับสภาพแสงของคุณ"
                 >
-                  <option value="comfortable">Comfortable</option>
-                  <option value="compact">Compact</option>
-                </select>
+                  <div className="cs-theme-grid">
+                    {[
+                      ["light", "สว่าง", Sun],
+                      ["dark", "มืด", Moon],
+                      ["system", "ตามระบบ", Monitor],
+                    ].map(([id, label, Icon]) => (
+                      <button
+                        type="button"
+                        key={id}
+                        aria-pressed={settings.theme === id}
+                        className={`cs-theme-card ${
+                          settings.theme === id ? "active" : ""
+                        }`}
+                        onClick={() => update("theme", id)}
+                      >
+                        <ThemePreview theme={id} />
 
-                <button
-                  className="cs-reset"
-                  onClick={() =>
-                    setSettings((previous) => ({
-                      ...previous,
-                      theme: defaultSettings.theme,
-                      accent: defaultSettings.accent,
-                      background: "",
-                      sidebar: "",
-                      fontSize: defaultSettings.fontSize,
-                      density: defaultSettings.density,
-                    }))
-                  }
-                >
+                        <span className="cs-theme-label">
+                          <Icon size={17} />
+
+                          {label}
+
+                          {settings.theme === id && (
+                            <Check className="cs-theme-check" size={17} />
+                          )}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="cs-setting-row cs-color-row">
+                    <div>
+                      <strong>สีหลัก</strong>
+                      <p>สีปุ่ม เมนู และจุดเน้น</p>
+                    </div>
+
+                    <div className="cs-colors">
+                      {colors.map(([color, label]) => (
+                        <button
+                          key={color}
+                          type="button"
+                          title={label}
+                          aria-label={label}
+                          aria-pressed={settings.accent === color}
+                          style={{
+                            background: color,
+                          }}
+                          onClick={() => update("accent", color)}
+                        >
+                          {settings.accent === color && (
+                            <Check size={18} color="white" />
+                          )}
+                        </button>
+                      ))}
+
+                      <input
+                        type="color"
+                        aria-label="เลือกสีหลักเอง"
+                        value={settings.accent}
+                        onChange={(e) => update("accent", e.target.value)}
+                      />
+                    </div>
+                  </div>
+                </Panel>
+
+                {/* WORKSPACE APPEARANCE */}
+
+                <Panel title="รูปแบบพื้นที่สนทนา">
+                  <label className="cs-setting-row">
+                    <div>
+                      <strong>พื้นหลังแชต</strong>
+                      <p>ปรับสีพื้นที่อ่านข้อความ</p>
+                    </div>
+
+                    <input
+                      type="color"
+                      value={
+                        settings.background || (isLight ? "#f5f7fa" : "#151e29")
+                      }
+                      onChange={(e) => update("background", e.target.value)}
+                    />
+                  </label>
+
+                  <label className="cs-setting-row">
+                    <div>
+                      <strong>พื้นหลัง Sidebar</strong>
+                      <p>ปรับสีรายการห้องสนทนา</p>
+                    </div>
+
+                    <input
+                      type="color"
+                      value={
+                        settings.sidebar || (isLight ? "#edf2f7" : "#192b3c")
+                      }
+                      onChange={(e) => update("sidebar", e.target.value)}
+                    />
+                  </label>
+
+                  <Note>
+                    เลือกสีพื้นหลังที่อ่านได้ชัดเจน
+                    หรือกดคืนค่ารูปแบบเริ่มต้นด้านล่าง
+                  </Note>
+                </Panel>
+
+                {/* FONT SIZE & DENSITY */}
+
+                <Panel title="ขนาดและความหนาแน่น">
+                  <div className="cs-setting-row">
+                    <div>
+                      <strong>
+                        <Type size={16} />
+                        ขนาดตัวอักษร
+                      </strong>
+
+                      <p>ข้อความและรายการห้อง</p>
+                    </div>
+
+                    <label className="cs-range">
+                      <input
+                        type="range"
+                        aria-label="ขนาดตัวอักษร"
+                        min="12"
+                        max="20"
+                        value={settings.fontSize}
+                        onChange={(e) =>
+                          update("fontSize", Number(e.target.value))
+                        }
+                      />
+
+                      <strong>{settings.fontSize}px</strong>
+                    </label>
+                  </div>
+
+                  <div
+                    className="cs-message-sample"
+                    style={{
+                      fontSize: settings.fontSize,
+                    }}
+                  >
+                    สวัสดีครับ ยินดีต้อนรับสู่ Safety Chat
+                  </div>
+
+                  <label className="cs-setting-row">
+                    <div>
+                      <strong>ระยะห่างของรายการ</strong>
+                      <p>กระชับหรืออ่านสบาย</p>
+                    </div>
+
+                    <select
+                      value={settings.density}
+                      onChange={(e) => update("density", e.target.value)}
+                    >
+                      <option value="comfortable">มาตรฐาน</option>
+
+                      <option value="compact">กระชับ</option>
+                    </select>
+                  </label>
+                </Panel>
+
+                <button className="cs-reset" onClick={resetAppearance}>
                   <RotateCcw size={17} />
-                  Reset Default Theme
+                  คืนค่ารูปแบบเริ่มต้น
                 </button>
               </>
             )}
 
-            {activeTab === "profile" && (
-              <>
-                <h3>Profile Information</h3>
-
-                <label>ชื่อที่แสดง</label>
-
-                <input
-                  type="text"
-                  value={settings.displayName}
-                  maxLength={80}
-                  onChange={(e) =>
-                    update("displayName", e.target.value)
-                  }
-                />
-
-                <h3>Availability Status</h3>
-
-                <select
-                  value={settings.status}
-                  onChange={(e) =>
-                    update("status", e.target.value)
-                  }
-                >
-                  <option value="Online">Online</option>
-                  <option value="Away">Away</option>
-                  <option value="Busy">Busy</option>
-                  <option value="Offline">Offline</option>
-                </select>
-              </>
-            )}
+            {/* =========================================
+                CHAT SETTINGS
+            ========================================= */}
 
             {activeTab === "chat" && (
               <>
-                <h3>Message Preferences</h3>
+                <Panel title="การส่งข้อความ">
+                  <Toggle
+                    label="Enter เพื่อส่งข้อความ"
+                    description="เมื่อปิด ให้ใช้ปุ่มส่งข้อความแทน"
+                    value={settings.enterToSend}
+                    onChange={(value) => update("enterToSend", value)}
+                  />
+                </Panel>
 
-                <Toggle
-                  label="Enter to Send"
-                  description="กด Enter เพื่อส่งข้อความ"
-                  value={settings.enterToSend}
-                  onChange={(value) =>
-                    update("enterToSend", value)
-                  }
-                />
+                <Panel title="รูปแบบข้อความ">
+                  <Toggle
+                    label="แสดงเวลาที่ส่งข้อความ"
+                    value={settings.showTime}
+                    onChange={(value) => update("showTime", value)}
+                  />
 
-                <Toggle
-                  label="Show Timestamp"
-                  description="แสดงเวลาที่ส่งข้อความ"
-                  value={settings.showTime}
-                  onChange={(value) =>
-                    update("showTime", value)
-                  }
-                />
+                  <Toggle
+                    label="แสดงรูปตัวอักษรโปรไฟล์ผู้ส่ง"
+                    value={settings.showAvatars}
+                    onChange={(value) => update("showAvatars", value)}
+                  />
+
+                  <label className="cs-setting-row">
+                    <strong>รูปแบบข้อความ</strong>
+
+                    <select
+                      value={settings.messageStyle}
+                      onChange={(e) => update("messageStyle", e.target.value)}
+                    >
+                      <option value="bubble">กล่องข้อความ</option>
+
+                      <option value="plain">ข้อความเรียบ</option>
+                    </select>
+                  </label>
+                </Panel>
               </>
             )}
+
+            {/* =========================================
+                NOTIFICATION SETTINGS
+            ========================================= */}
 
             {activeTab === "notifications" && (
-              <>
-                <h3>Notification Preferences</h3>
+              <Panel title="การแจ้งเตือน">
+                <Note>
+                  บันทึกเป็นค่าที่ต้องการไว้ก่อน ระบบรับการแจ้งเตือนและเสียงจริง
+                  ยังไม่ได้เชื่อมต่อ Backend
+                </Note>
 
                 <Toggle
-                  label="Chat Notifications"
-                  description="บันทึกการตั้งค่าการแจ้งเตือน"
+                  label="รับการแจ้งเตือนข้อความ"
                   value={settings.notifications}
-                  onChange={(value) =>
-                    update("notifications", value)
-                  }
+                  onChange={(value) => update("notifications", value)}
                 />
 
                 <Toggle
-                  label="Notification Sound"
-                  description="บันทึกการตั้งค่าเสียงแจ้งเตือน"
+                  label="เสียงแจ้งเตือน"
                   value={settings.sound}
-                  onChange={(value) =>
-                    update("sound", value)
-                  }
+                  onChange={(value) => update("sound", value)}
                 />
-
-                <p className="cs-note">
-                  ต้องเชื่อมระบบแจ้งเตือน Backend ก่อนจึงจะรับการแจ้งเตือนจริงได้
-                </p>
-              </>
+              </Panel>
             )}
+
+            {/* =========================================
+                PRIVACY SETTINGS
+            ========================================= */}
 
             {activeTab === "privacy" && (
-              <>
-                <h3>Privacy & Security</h3>
+              <Panel title="ข้อมูลและสิทธิ์">
+                <Note>
+                  ใช้ Session ของ Safety ERP สำหรับบัญชีที่เข้าใช้งาน
+                  แต่ห้องและข้อความปัจจุบัน ยังเป็นข้อมูลทดลองใน LocalStorage
+                  ของเบราว์เซอร์ ไม่ใช่ระบบสนทนาที่แยกสิทธิ์สมาชิกจริง
+                </Note>
 
-                <p className="cs-note">
-                  ระบบสิทธิ์เข้าถึงห้องสนทนาและการยืนยันตัวตน
-                  จะเปิดใช้งานหลังจากเชื่อม Catalyst Authentication
+                <div className="cs-field">
+                  <span>ข้อมูลผู้ใช้</span>
+
+                  <strong>ERP Session</strong>
+                </div>
+
+                <div className="cs-field">
+                  <span>สิทธิ์เข้าถึงห้อง / การซิงค์ข้อความ</span>
+
+                  <strong>รอ Backend</strong>
+                </div>
+
+                <p className="cs-muted">
+                  อย่าใช้ข้อมูลบริษัทหรือข้อมูลส่วนบุคคล
+                  ที่เป็นความลับกับห้องทดลอง
                 </p>
-              </>
+              </Panel>
             )}
 
-            {activeTab === "room" && (
-              <>
-                {!activeRoom ? (
+            {/* =========================================
+                ROOM SETTINGS
+            ========================================= */}
+
+            {activeTab === "room" &&
+              (!activeRoom ? (
+                <Panel title="ห้องสนทนา">
                   <div className="cs-empty">
-                    <Hash size={40} />
-                    <h3>ยังไม่ได้เลือกห้องสนทนา</h3>
-                    <p>กรุณาเลือก Channel ก่อนเข้าตั้งค่าห้อง</p>
+                    <Hash size={36} />
+
+                    <p>เลือกห้องสนทนาก่อนเปิดเมนูนี้</p>
                   </div>
-                ) : (
-                  <>
-                    <h3>Room Information</h3>
+                </Panel>
+              ) : (
+                <>
+                  <Panel title="รายละเอียดห้อง">
+                    <label className="cs-label">
+                      ชื่อห้อง
+                      <input
+                        value={roomName}
+                        maxLength={100}
+                        onChange={(e) => {
+                          setRoomName(e.target.value);
+                          setRoomError("");
+                        }}
+                      />
+                    </label>
 
-                    <label>ชื่อห้องสนทนา</label>
+                    <button
+                      className="cs-reset cs-save-room"
+                      onClick={() => {
+                        const name = roomName.trim();
 
-                    <input
-                      value={activeRoom.name}
-                      maxLength={100}
-                      onChange={(e) =>
-                        onUpdateRoom({
-                          name: e.target.value,
-                        })
-                      }
-                    />
+                        if (!name) {
+                          setRoomError("กรุณาระบุชื่อห้อง");
 
-                    <label>รายละเอียดห้อง</label>
+                          return;
+                        }
 
-                    <textarea
-                      rows={4}
-                      value={activeRoom.description || ""}
-                      onChange={(e) =>
-                        onUpdateRoom({
-                          description: e.target.value,
-                        })
-                      }
-                    />
+                        if (onUpdateRoom({ name }) === false) {
+                          setRoomError("ชื่อห้องซ้ำกับห้องอื่น");
+                        } else {
+                          setRoomError("");
+                        }
+                      }}
+                    >
+                      บันทึกชื่อห้อง
+                    </button>
 
-                    <h3>Room Appearance</h3>
+                    {roomError && (
+                      <p className="cs-error" role="alert">
+                        {roomError}
+                      </p>
+                    )}
 
-                    <div className="cs-setting-row">
-                      <span>สีประจำห้อง</span>
+                    <label className="cs-label">
+                      รายละเอียด
+                      <textarea
+                        rows={3}
+                        maxLength={500}
+                        value={activeRoom.description || ""}
+                        onChange={(e) =>
+                          onUpdateRoom({
+                            description: e.target.value,
+                          })
+                        }
+                      />
+                    </label>
+
+                    <label className="cs-setting-row">
+                      <strong>สีประจำห้อง</strong>
 
                       <input
                         type="color"
@@ -406,94 +847,133 @@ export default function ChatSettings({
                           })
                         }
                       />
-                    </div>
+                    </label>
+                  </Panel>
 
-                    <h3>Room Preferences</h3>
+                  {/* ROOM MANAGEMENT */}
 
+                  <Panel title="จัดการห้อง">
                     <Toggle
-                      label="Pin Channel"
-                      description="ปักหมุดห้องสนทนา"
+                      label="ปักหมุด"
                       value={activeRoom.pinned}
                       onChange={(value) =>
-                        onUpdateRoom({ pinned: value })
+                        onUpdateRoom({
+                          pinned: value,
+                        })
                       }
                     />
 
                     <Toggle
-                      label="Mute Notifications"
-                      description="กำหนดให้ห้องนี้ปิดเสียง"
+                      label="ปิดเสียงห้อง"
+                      description="บันทึกความต้องการไว้ ระบบแจ้งเตือนจริงยังไม่เชื่อมต่อ"
                       value={activeRoom.muted}
                       onChange={(value) =>
-                        onUpdateRoom({ muted: value })
+                        onUpdateRoom({
+                          muted: value,
+                        })
                       }
                     />
 
                     <Toggle
-                      label="Private Room"
-                      description="ตั้งค่าประเภทห้องใน UI ยังไม่ได้บังคับสิทธิ์จริง"
+                      label="ห้องส่วนตัว (ทดลอง)"
+                      description="เปลี่ยนป้ายแสดงผลเท่านั้น ไม่ใช่การจำกัดสิทธิ์"
                       value={activeRoom.private}
                       onChange={(value) =>
-                        onUpdateRoom({ private: value })
+                        onUpdateRoom({
+                          private: value,
+                        })
                       }
                     />
 
                     <Toggle
-                      label="Archive Room"
-                      description="ซ่อนห้องจากรายการสนทนาหลัก"
+                      label="เก็บถาวร"
+                      description="ซ่อนห้องจากรายการปกติ เรียกคืนได้ที่เมนูเก็บถาวร"
                       value={activeRoom.archived}
                       onChange={(value) =>
-                        onUpdateRoom({ archived: value })
+                        onUpdateRoom({
+                          archived: value,
+                        })
                       }
                     />
+                  </Panel>
 
-                    <div className="cs-danger-zone">
-                      <h3>Danger Zone</h3>
+                  {/* DELETE ROOM */}
 
-                      <button
-                        onClick={onDeleteRoom}
-                        className="cs-danger"
-                      >
-                        Delete Channel
-                      </button>
-                    </div>
-                  </>
-                )}
-              </>
-            )}
+                  <Panel title="ลบห้องสนทนา">
+                    <p className="cs-muted">
+                      ลบห้องและข้อความที่จัดเก็บ บนเบราว์เซอร์นี้
+                    </p>
 
-            {activeTab === "language" && (
+                    <button className="cs-danger" onClick={onDeleteRoom}>
+                      ลบห้องสนทนา
+                    </button>
+                  </Panel>
+                </>
+              ))}
+
+            {/* =========================================
+                ACCESSIBILITY
+            ========================================= */}
+
+            {activeTab === "accessibility" && (
               <>
-                <h3>Display Language</h3>
+                <Panel title="ภาพเคลื่อนไหว">
+                  <Toggle
+                    label="ลดการเคลื่อนไหว"
+                    description="ปิดเอฟเฟกต์และการเลื่อนแบบนุ่มนวลใน Chat"
+                    value={settings.reduceMotion}
+                    onChange={(value) => update("reduceMotion", value)}
+                  />
+                </Panel>
 
-                <select
-                  value={settings.language}
-                  onChange={(e) =>
-                    update("language", e.target.value)
-                  }
-                >
-                  <option value="th">ภาษาไทย</option>
-                  <option value="en">English</option>
-                </select>
+                <Panel title="แป้นพิมพ์ลัด">
+                  <div className="cs-field">
+                    <span>
+                      <Keyboard size={17} />
+                      ค้นหาแชนแนล
+                    </span>
 
-                <p className="cs-note">
-                  บันทึกภาษาที่เลือกไว้ ระบบแปลเมนูทั้งแอปจะต้องเพิ่ม i18n ภายหลัง
-                </p>
+                    <kbd>Ctrl / ⌘ + K</kbd>
+                  </div>
+
+                  <div className="cs-field">
+                    <span>
+                      <Send size={17} />
+                      ส่งข้อความ (เมื่อเปิดใช้งาน)
+                    </span>
+
+                    <kbd>Enter</kbd>
+                  </div>
+
+                  <div className="cs-field">
+                    <span>
+                      <Eye size={17} />
+                      ปิดหน้าต่างการตั้งค่า
+                    </span>
+
+                    <kbd>Esc</kbd>
+                  </div>
+                </Panel>
               </>
             )}
-
           </div>
+
+          {/* =========================================
+              SETTINGS FOOTER
+          ========================================= */}
 
           <footer className="cs-footer">
             <span>
-              <Check size={15} />
-              บันทึกการตั้งค่าอัตโนมัติ
+              <Check size={16} />
+              บันทึกค่าบนอุปกรณ์นี้อัตโนมัติ
             </span>
 
-            <button onClick={onClose}>Done</button>
+            <button type="button" onClick={onClose}>
+              เสร็จสิ้น
+            </button>
           </footer>
-
         </section>
       </div>
-    </div>
+    </dialog>
   );
 }

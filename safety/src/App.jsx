@@ -34,6 +34,7 @@ import Register from "./pages/auth/Register";
 
 import { AuthProvider } from "./contexts/AuthContext";
 import ProtectedRoute from "./components/ProtectedRoute";
+import { AvatarProvider } from "./contexts/AvatarContext";
 
 // =========================================
 // COMPONENTS
@@ -41,6 +42,8 @@ import ProtectedRoute from "./components/ProtectedRoute";
 
 import AppLoading from "./components/loading/AppLoading";
 import UserProfile from "./components/profile/UserProfile";
+import ChatNotifications from "./components/ChatNotifications";
+import { ChatUnreadProvider, useChatUnread, UnreadBadge } from "./contexts/ChatUnreadContext";
 
 // =========================================
 // APPLICATION PAGES
@@ -139,6 +142,7 @@ const menus = [
 // =========================================
 
 function ERPLayout() {
+  const {total:unreadTotal}=useChatUnread();
 
   const location = useLocation();
 
@@ -277,7 +281,7 @@ function ERPLayout() {
 
               <NavLink
                 key={menu.path}
-                to={menu.path}
+                to={menu.path === "/communication" && unreadTotal>0 ? "/communication?inbox=1" : menu.path}
                 end={menu.path === "/"}
               >
 
@@ -286,6 +290,7 @@ function ERPLayout() {
                 <span>
                   {menu.name}
                 </span>
+                {menu.path === "/communication" && <UnreadBadge className="erp-chat-badge" count={unreadTotal}/>}
 
               </NavLink>
 
@@ -413,7 +418,8 @@ function App() {
     <BrowserRouter>
 
       <AuthProvider>
-
+        <AvatarProvider>
+        <ChatUnreadProvider>
         <Routes>
 
           {/* LOGIN PAGE */}
@@ -449,7 +455,9 @@ function App() {
           />
 
         </Routes>
-
+        <ChatNotifications />
+        </ChatUnreadProvider>
+        </AvatarProvider>
       </AuthProvider>
 
     </BrowserRouter>

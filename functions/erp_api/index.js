@@ -6,6 +6,9 @@ const crmRoutes = require("./routes/crmRoutes");
 const productController = require('./controllers/productController');
 const localAuthRoutes = require("./routes/localAuthRoutes");
 const passkeyRoutes = require("./routes/passkeyRoutes");
+const directMessageRoutes = require("./routes/directMessageRoutes");
+const channelRoutes = require("./routes/channelRoutes");
+const profileRoutes = require("./routes/profileRoutes");
 
 module.exports = async (req, res) => {
 
@@ -60,6 +63,18 @@ if (await passkeyRoutes(req, res, path)) {
 // LOCAL AUTHENTICATION ROUTES
 
 if (await localAuthRoutes(req, res, path)) {
+    return;
+}
+
+if (await profileRoutes(req, res, path)) {
+    return;
+}
+
+if (await channelRoutes(req, res, path)) {
+    return;
+}
+
+if (await directMessageRoutes(req, res, path)) {
     return;
 }
 

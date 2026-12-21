@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from "react";
 
 import { useNavigate } from "react-router-dom";
+import UserAvatar from "../UserAvatar";
+import AvatarEditor from "./AvatarEditor";
 
 import {
   UserRound,
@@ -21,15 +23,13 @@ export default function UserProfile() {
   const dropdownRef = useRef(null);
 
   const [open, setOpen] = useState(false);
+  const [avatarOpen, setAvatarOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
     function handleClickOutside(event) {
-      if (
-        dropdownRef.current &&
-        !dropdownRef.current.contains(event.target)
-      ) {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
         setOpen(false);
       }
     }
@@ -75,20 +75,13 @@ export default function UserProfile() {
 
   return (
     <div className="erp-user-profile" ref={dropdownRef}>
-
       <button
         className="erp-profile-trigger"
         onClick={() => setOpen(!open)}
         aria-expanded={open}
         type="button"
       >
-        <div className="erp-profile-avatar">
-          {user.avatar_url ? (
-            <img src={user.avatar_url} alt="Profile" />
-          ) : (
-            <span>{initials}</span>
-          )}
-        </div>
+        <UserAvatar userId={user.id} name={fullName} size={38} />
 
         <div className="erp-profile-info">
           <strong>{fullName}</strong>
@@ -100,14 +93,13 @@ export default function UserProfile() {
 
       {open && (
         <div className="erp-profile-dropdown">
-
           <div className="erp-profile-header">
             <div className="erp-profile-avatar large">
-              {user.avatar_url ? (
-                <img src={user.avatar_url} alt="Profile" />
-              ) : (
-                <span>{initials}</span>
-              )}
+              <UserAvatar
+                userId={user.id}
+                name={fullName}
+                size={64}
+            />
             </div>
 
             <strong>{fullName}</strong>
@@ -120,7 +112,16 @@ export default function UserProfile() {
           </div>
 
           <div className="erp-profile-menu">
-
+            <button
+    type="button"
+    onClick={() => {
+        setOpen(false);
+        setAvatarOpen(true);
+    }}
+>
+    <UserRound size={17} />
+    Change Profile Picture
+</button>
             <button
               onClick={() => {
                 navigate("/profile");
@@ -150,14 +151,10 @@ export default function UserProfile() {
               <LockKeyhole size={17} />
               Change Password
             </button>
-
           </div>
 
           <div className="erp-profile-bottom">
-
-            {error && (
-              <p className="erp-profile-error">{error}</p>
-            )}
+            {error && <p className="erp-profile-error">{error}</p>}
 
             <button
               className="erp-profile-logout"
@@ -167,12 +164,19 @@ export default function UserProfile() {
               <LogOut size={17} />
 
               {loading ? "Signing out..." : "Sign Out"}
-
             </button>
           </div>
-
         </div>
       )}
+
+
+{/* Avatar Editor */}
+      {avatarOpen && (
+        <AvatarEditor
+          onClose={() => setAvatarOpen(false)}
+        />
+      )}
+
     </div>
   );
 }

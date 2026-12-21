@@ -1,0 +1,908 @@
+import { useEffect, useRef, useState } from "react";
+import {
+  Hash,
+  Lock,
+  Users,
+  Globe,
+  Plus,
+  X,
+  Search,
+  Check,
+  Send,
+  RefreshCw,
+  ArrowLeft,
+} from "lucide-react";
+import { API_BASE } from "../../../config/api";
+import { useAuth } from "../../../contexts/AuthContext";
+import "./GroupChannels.css";
+import UserAvatar from "../../../components/UserAvatar";
+
+async function request(path, options = {}) {
+  const res = await fetch(API_BASE + "/communication" + path, {
+    ...options,
+    credentials: "include",
+    cache: "no-store",
+    headers: {
+      Accept: "application/json",
+      ...(options.body ? { "Content-Type": "application/json" } : {}),
+    },
+  });
+  const json = await res.json().catch(() => null);
+  if (!res.ok || !json?.success)
+    throw new Error(json?.message || "Unable to connect to channels");
+  return json.data;
+}
+export function useChannels() {
+  const { user } = useAuth();
+  const [groups, setGroups] = useState([]),
+    [error, setError] = useState(""),
+    [revision, setRevision] = useState(0);
+  useEffect(() => {
+    setGroups([]);
+    setError("");
+    if (!user?.id) return;
+    let alive = true,
+      timer;
+    async function load() {
+      try {
+        const data = await request("/channels");
+        if (alive) {
+          setGroups(data);
+          setError("");
+        }
+      } catch (e) {
+        if (alive) setError(e.message);
+      } finally {
+        if (alive) timer = setTimeout(load, 5000);
+      }
+    }
+    load();
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [user?.id, revision]);
+  return { groups, error, refresh: () => setRevision((n) => n + 1) };
+}
+export function ChannelList({
+  groups,
+  error,
+  search,
+  selected,
+  onSelect,
+  onCreate,
+}) {
+  const { user } = useAuth();
+  const [unread, setUnread] = useState({});
+
+  useEffect(() => {
+    setUnread({});
+
+    if (!user?.id) return;
+
+    let alive = true;
+    let timer;
+
+    async function loadUnread() {
+      try {
+        const data = await request("/channels/unread");
+
+        if (!alive) return;
+
+        const counts = Object.fromEntries(
+          data.map((item) => [String(item.channelId), Number(item.count) || 0]),
+        );
+
+        setUnread(counts);
+
+        console.log("Group unread:", counts);
+      } catch (e) {
+        console.error("Group unread error:", e.message);
+      } finally {
+        if (alive) {
+          timer = setTimeout(loadUnread, 4000);
+        }
+      }
+    }
+
+    loadUnread();
+
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [user?.id]);
+
+  const rows = groups.filter((g) =>
+    g.name.toLowerCase().includes(search.toLowerCase()),
+  );
+
+  return (
+    <section className="sc-list-section gc-list">
+      <h4>
+        <Users size={15} />
+        กลุ่มสนทนา
+        <button type="button" title="สร้างกลุ่ม" onClick={onCreate}>
+          <Plus size={15} />
+        </button>
+      </h4>
+
+      {error && <p className="sc-small-note gc-list-error">{error}</p>}
+
+      {!rows.length && !error && <p className="sc-small-note">ยังไม่มีกลุ่ม</p>}
+
+      {rows.map((g) => {
+        const count = unread[String(g.id)] || 0;
+
+        return (
+          <button
+            type="button"
+            key={g.id}
+            className={[
+              "sc-room",
+              String(selected) === String(g.id) ? "sc-room-active" : "",
+              count > 0 ? "gc-room-unread" : "",
+            ].join(" ")}
+            onClick={() => onSelect(g)}
+            title={g.name}
+          >
+            {g.scope === "team" ? <Lock size={15} /> : <Hash size={15} />}
+
+            <span className="gc-room-name">{g.name}</span>
+
+            {count > 0 && (
+              <span className="gc-unread-badge">
+                {count > 99 ? "99+" : count}
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </section>
+  );
+}
+export function CreateChannel({ onClose, onCreated }) {
+  const dialog = useRef(null),
+    [scope, setScope] = useState("team"),
+    [name, setName] = useState(""),
+    [description, setDescription] = useState(""),
+    [directory, setDirectory] = useState([]),
+    [query, setQuery] = useState(""),
+    [selected, setSelected] = useState([]),
+    [loading, setLoading] = useState(true),
+    [directoryError, setDirectoryError] = useState(""),
+    [error, setError] = useState(""),
+    [saving, setSaving] = useState(false);
+  const busy = useRef(false);
+  useEffect(() => {
+    dialog.current?.showModal();
+    let alive = true;
+    request("/users")
+      .then((data) => {
+        if (alive) setDirectory(data);
+      })
+      .catch((e) => {
+        if (alive) setDirectoryError(e.message);
+      })
+      .finally(() => {
+        if (alive) setLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const normalized = query.trim().toLowerCase();
+  const rows = directory.filter((u) =>
+    (u.name + " " + u.username).toLowerCase().includes(normalized),
+  );
+  const invalid =
+    !name.trim() ||
+    /[<>"|@#\x00-\x1f]/.test(name) ||
+    (scope === "team" && !selected.length);
+  function toggle(u) {
+    setSelected((prev) =>
+      prev.some((x) => x.id === u.id)
+        ? prev.filter((x) => x.id !== u.id)
+        : prev.length < 100
+          ? [...prev, u]
+          : prev,
+    );
+  }
+  async function submit(e) {
+    e.preventDefault();
+    if (invalid || busy.current) return;
+    busy.current = true;
+    setSaving(true);
+    setError("");
+    try {
+      const group = await request("/channels", {
+        method: "POST",
+        body: JSON.stringify({
+          scope,
+          name,
+          description,
+          members: scope === "team" ? selected.map((u) => u.id) : [],
+        }),
+      });
+      onCreated(group);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      busy.current = false;
+      setSaving(false);
+    }
+  }
+  return (
+    <dialog
+      ref={dialog}
+      className="gc-dialog"
+      onCancel={(e) => {
+        e.preventDefault();
+        if (!busy.current) onClose();
+      }}
+      aria-labelledby="gc-title"
+    >
+      <form onSubmit={submit} className="gc-form">
+        <header className="gc-dialog-header">
+          <span className="gc-heading-icon">
+            <Users size={23} />
+          </span>
+          <div>
+            <h2 id="gc-title">สร้างกลุ่มสนทนา</h2>
+            <p>รวมเพื่อนร่วมงานไว้ในพื้นที่สนทนาเดียวกัน</p>
+          </div>
+          <button type="button" title="ปิด" onClick={onClose} disabled={saving}>
+            <X size={22} />
+          </button>
+        </header>
+        <div className="gc-dialog-body">
+          <fieldset>
+            <legend>ประเภทกลุ่ม</legend>
+            <div className="gc-scope">
+              {[
+                {
+                  id: "team",
+                  title: "กลุ่มส่วนตัว",
+                  desc: "เฉพาะสมาชิกที่เลือก",
+                  icon: Lock,
+                },
+                {
+                  id: "organization",
+                  title: "กลุ่มองค์กร",
+                  desc: "ผู้ใช้ที่ยืนยันแล้วทุกคน",
+                  icon: Globe,
+                },
+              ].map(({ id, title, desc, icon: Icon }) => (
+                <button
+                  type="button"
+                  className={scope === id ? "gc-scope-active" : ""}
+                  key={id}
+                  aria-pressed={scope === id}
+                  onClick={() => setScope(id)}
+                >
+                  <Icon size={22} />
+                  <span>
+                    <strong>{title}</strong>
+                    <small>{desc}</small>
+                  </span>
+                  {scope === id && <Check size={16} />}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+          <label className="gc-field">
+            <strong>
+              ชื่อกลุ่ม <span>*</span>
+            </strong>
+            <div className="gc-name">
+              <Hash size={21} />
+              <input
+                autoFocus
+                required
+                maxLength={100}
+                placeholder="เช่น IT Support"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
+            </div>
+            <small>
+              {/[<>"|@#\x00-\x1f]/.test(name)
+                ? "ชื่อมีอักขระที่ไม่รองรับ"
+                : "ตั้งชื่อที่สื่อความหมายกับทีม"}
+            </small>
+          </label>
+          {scope === "team" ? (
+            <fieldset>
+              <legend>
+                เพิ่มสมาชิก <span>*</span> <small>{selected.length} คน</small>
+              </legend>
+              {!!selected.length && (
+                <div className="gc-chips">
+                  {selected.map((u) => (
+                    <button
+                      type="button"
+                      key={u.id}
+                      onClick={() => toggle(u)}
+                      title={"นำ " + u.name + " ออก"}
+                    >
+                      {u.name}
+                      <X size={13} />
+                    </button>
+                  ))}
+                </div>
+              )}
+              <label className="gc-search">
+                <Search size={17} />
+                <input
+                  aria-label="ค้นหาสมาชิก"
+                  placeholder="ค้นหาชื่อหรือชื่อผู้ใช้"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+              </label>
+              <div className="gc-people" aria-label="สมาชิกที่เลือกได้">
+                {loading ? (
+                  <p>กำลังโหลดรายชื่อ...</p>
+                ) : directoryError ? (
+                  <p role="alert">{directoryError}</p>
+                ) : !rows.length ? (
+                  <p>ไม่พบผู้ใช้งาน</p>
+                ) : (
+                  rows.map((u) => {
+                    const checked = selected.some((x) => x.id === u.id);
+                    return (
+                      <button
+                        type="button"
+                        key={u.id}
+                        aria-pressed={checked}
+                        onClick={() => toggle(u)}
+                        disabled={!checked && selected.length >= 100}
+                      >
+                        <UserAvatar userId={u.id} name={u.name} size={35} />
+
+                        <span className="gc-person">
+                          <strong>{u.name}</strong>
+                          <small>@{u.username}</small>
+                        </span>
+                        <span
+                          className={
+                            "gc-check " + (checked ? "gc-checked" : "")
+                          }
+                        >
+                          {checked && <Check size={15} />}
+                        </span>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            </fieldset>
+          ) : (
+            <p className="gc-org-note">
+              <Globe size={18} />{" "}
+              ทุกบัญชีที่เปิดใช้งานและยืนยันแล้วสามารถเห็นและส่งข้อความในกลุ่มนี้ได้
+            </p>
+          )}
+          <label className="gc-field">
+            <strong>
+              คำอธิบาย <small>ไม่บังคับ</small>
+            </strong>
+            <textarea
+              rows={4}
+              maxLength={500}
+              placeholder="กลุ่มนี้ใช้สำหรับอะไร"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+            />
+            <small className="gc-counter">{description.length}/500</small>
+          </label>
+          {error && (
+            <p className="gc-error" role="alert">
+              {error}
+            </p>
+          )}
+        </div>
+        <footer className="gc-dialog-footer">
+          <button
+            type="button"
+            className="gc-secondary"
+            onClick={onClose}
+            disabled={saving}
+          >
+            ยกเลิก
+          </button>
+          <button
+            type="submit"
+            className="gc-primary"
+            disabled={invalid || saving}
+          >
+            {saving ? "กำลังสร้าง..." : "สร้างกลุ่ม"}
+            <Plus size={18} />
+          </button>
+        </footer>
+      </form>
+    </dialog>
+  );
+}
+function merge(old, incoming) {
+  const map = new Map([...old, ...incoming].map((m) => [m.id, m]));
+  return [...map.values()]
+    .sort((a, b) =>
+      BigInt(a.id) < BigInt(b.id) ? -1 : BigInt(a.id) > BigInt(b.id) ? 1 : 0,
+    )
+    .slice(-100);
+}
+export function GroupConversation({ group, onBack }) {
+  const { user } = useAuth();
+  const me = String(user?.id || "");
+  const [items, setItems] = useState([]),
+    [draft, setDraft] = useState(""),
+    [error, setError] = useState(""),
+    [sendError, setSendError] = useState(""),
+    [loading, setLoading] = useState(true),
+    [sending, setSending] = useState(false),
+    [showMembers, setShowMembers] = useState(false),
+    [members, setMembers] = useState([]),
+    [memberError, setMemberError] = useState(""),
+    [revision, setRevision] = useState(0);
+  const bottom = useRef(null),
+    feed = useRef(null),
+    stick = useRef(true),
+    pending = useRef(null),
+    busy = useRef(false);
+  const path = "/channels/" + group.id;
+
+  const [memberCount, setMemberCount] = useState(group.memberCount);
+
+  useEffect(() => {
+    setMemberCount(group.memberCount);
+  }, [group.id, group.memberCount]);
+
+  const lastReadRef = useRef("");
+
+  const latestMessageId = items.at(-1)?.id;
+
+  useEffect(() => {
+    if (!latestMessageId || !me) return;
+
+    let active = true;
+
+    async function markAsRead() {
+      if (!active) return;
+      if (document.visibilityState !== "visible") return;
+      if (!document.hasFocus()) return;
+
+      const readKey = `${me}:${group.id}:${latestMessageId}`;
+
+      if (lastReadRef.current === readKey) return;
+
+      try {
+        await request(path + "/read", {
+          method: "POST",
+          body: JSON.stringify({
+            messageId: String(latestMessageId),
+          }),
+        });
+
+        if (active) {
+          lastReadRef.current = readKey;
+
+          window.dispatchEvent(new Event("group-unread-refresh"));
+        }
+      } catch (error) {
+        console.error("Mark group as read:", error.message);
+      }
+    }
+
+    markAsRead();
+
+    window.addEventListener("focus", markAsRead);
+    document.addEventListener("visibilitychange", markAsRead);
+
+    return () => {
+      active = false;
+
+      window.removeEventListener("focus", markAsRead);
+      document.removeEventListener("visibilitychange", markAsRead);
+    };
+  }, [path, group.id, me, latestMessageId]);
+  useEffect(() => {
+    let alive = true,
+      timer;
+    async function load() {
+      try {
+        const rows = await request(path + "/messages");
+        if (alive) {
+          setItems((old) => merge(old, rows));
+          setError("");
+        }
+      } catch (e) {
+        if (alive) setError(e.message);
+      } finally {
+        if (alive) {
+          setLoading(false);
+          timer = setTimeout(load, 3000);
+        }
+      }
+    }
+    load();
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [path, revision]);
+  useEffect(() => {
+    if (stick.current) bottom.current?.scrollIntoView({ block: "nearest" });
+  }, [items.at(-1)?.id]);
+  useEffect(() => {
+    if (!showMembers) return;
+    let alive = true;
+    setMemberError("");
+    request(path + "/members")
+      .then((r) => {
+        if (alive) setMembers(r);
+      })
+      .catch((e) => {
+        if (alive) setMemberError(e.message);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [path, showMembers]);
+  async function submit(e) {
+    e.preventDefault();
+    const text = draft.trim();
+    if (!text || busy.current) return;
+    busy.current = true;
+    setSending(true);
+    setSendError("");
+    if (pending.current?.text !== text)
+      pending.current = { text, clientId: crypto.randomUUID() };
+    try {
+      const msg = await request(path + "/messages", {
+        method: "POST",
+        body: JSON.stringify(pending.current),
+      });
+      stick.current = true;
+      setItems((old) => merge(old, [msg]));
+      setDraft((v) => (v.trim() === text ? "" : v));
+      pending.current = null;
+    } catch (e) {
+      setSendError(e.message);
+    } finally {
+      busy.current = false;
+      setSending(false);
+    }
+  }
+  return (
+    <div className="gc-conversation">
+      <header className="gc-chat-header">
+        <button type="button" className="gc-back" onClick={onBack} title="กลับ">
+          <ArrowLeft size={20} />
+        </button>
+        <span className="gc-heading-icon">
+          {group.scope === "team" ? <Lock size={23} /> : <Hash size={23} />}
+        </span>
+        <div className="gc-chat-title">
+          <strong>{group.name}</strong>
+          <small>
+            {group.description ||
+              (group.scope === "team" ? "กลุ่มส่วนตัว" : "กลุ่มองค์กร")}{" "}
+            · {memberCount} สมาชิก
+          </small>
+        </div>
+        <button
+          type="button"
+          title="สมาชิก"
+          aria-expanded={showMembers}
+          onClick={() => setShowMembers((v) => !v)}
+        >
+          <Users size={19} />
+          {memberCount}
+        </button>
+        <button
+          type="button"
+          title="โหลดใหม่"
+          onClick={() => setRevision((v) => v + 1)}
+        >
+          <RefreshCw size={18} />
+        </button>
+        <button type="button" title="ปิดกลุ่ม" onClick={onBack}>
+          <X size={19} />
+        </button>
+      </header>
+      <div className="gc-chat-body">
+        <div
+          className="gc-feed"
+          ref={feed}
+          onScroll={() => {
+            const el = feed.current;
+            stick.current =
+              el.scrollHeight - el.scrollTop - el.clientHeight < 100;
+          }}
+        >
+          {error && (
+            <p role="alert" className="gc-error">
+              {error}
+            </p>
+          )}
+          {!items.length && !error && (
+            <div className="gc-empty">
+              <Hash size={40} />
+              <h2>{loading ? "กำลังโหลดข้อความ..." : group.name}</h2>
+              {!loading && <p>ส่งข้อความแรกเพื่อเริ่มการสนทนา</p>}
+            </div>
+          )}
+          {items.map((m) => {
+            const own = m.senderId === me;
+            return (
+              <article
+                key={m.id}
+                className={"gc-message " + (own ? "gc-own" : "")}
+              >
+                <UserAvatar userId={m.senderId} name={m.senderName} size={35} />
+
+                <div>
+                  <div className="gc-meta">
+                    <strong>{own ? "You" : m.senderName}</strong>
+                    <small>
+                      {new Date(m.createdAt).toLocaleString("th-TH", {
+                        dateStyle: "short",
+                        timeStyle: "short",
+                      })}
+                    </small>
+                  </div>
+                  <p>{m.text}</p>
+                </div>
+              </article>
+            );
+          })}
+          <div ref={bottom} />
+        </div>
+        {showMembers && (
+          <GroupMemberManager
+            key={group.id}
+            group={group}
+            me={me}
+            onCountChange={setMemberCount}
+            onClose={() => setShowMembers(false)}
+            onDeleted={() => {
+              setShowMembers(false);
+              onBack();
+            }}
+          />
+        )}
+      </div>
+      <form className="gc-composer" onSubmit={submit}>
+        {sendError && (
+          <p role="alert" className="gc-error">
+            {sendError}
+          </p>
+        )}
+        <div>
+          <textarea
+            aria-label="ข้อความ"
+            rows={2}
+            placeholder={"ส่งข้อความถึง #" + group.name}
+            maxLength={4000}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (
+                e.key === "Enter" &&
+                !e.shiftKey &&
+                !e.nativeEvent.isComposing
+              ) {
+                e.preventDefault();
+                e.currentTarget.form.requestSubmit();
+              }
+            }}
+          />
+          <button
+            type="submit"
+            className="gc-primary"
+            title="ส่งข้อความ"
+            disabled={!draft.trim() || sending}
+          >
+            <Send size={20} />
+          </button>
+        </div>
+        <small>Enter เพื่อส่ง · Shift + Enter เพื่อขึ้นบรรทัดใหม่</small>
+      </form>
+    </div>
+  );
+}
+
+function GroupMemberManager({ group, me, onClose, onDeleted, onCountChange }) {
+  const [members, setMembers] = useState([]);
+  const [users, setUsers] = useState([]);
+  const [selectedUser, setSelectedUser] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [revision, setRevision] = useState(0);
+
+  const isOwner = String(group.ownerId) === String(me);
+  const isPrivate = group.scope === "team";
+  const path = `/channels/${group.id}`;
+
+  useEffect(() => {
+    let alive = true;
+
+    async function load() {
+      setLoading(true);
+      setError("");
+
+      try {
+        const list = await request(path + "/members");
+
+        if (!alive) return;
+
+        setMembers(list);
+
+        if (isPrivate) {
+          onCountChange?.(list.length);
+        }
+
+        if (isOwner && isPrivate) {
+          const directory = await request("/users");
+
+          if (alive) {
+            setUsers(directory);
+          }
+        }
+      } catch (e) {
+        if (alive) setError(e.message);
+      } finally {
+        if (alive) setLoading(false);
+      }
+    }
+
+    load();
+
+    return () => {
+      alive = false;
+    };
+  }, [path, isOwner, isPrivate, revision, onCountChange]);
+
+  async function manage(action, userId) {
+    if (saving) return;
+
+    setSaving(true);
+    setError("");
+
+    try {
+      await request(path + "/manage", {
+        method: "POST",
+        body: JSON.stringify({
+          action,
+          userId,
+        }),
+      });
+
+      window.dispatchEvent(new Event("group-channels-changed"));
+
+      if (action === "delete") {
+        onDeleted();
+        return;
+      }
+
+      setSelectedUser("");
+      setRevision((v) => v + 1);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const availableUsers = users.filter(
+    (user) => !members.some((member) => String(member.id) === String(user.id)),
+  );
+
+  return (
+    <aside className="gc-member-panel gc-management">
+      <h4>
+        สมาชิกกลุ่ม
+        <button type="button" onClick={onClose}>
+          <X size={18} />
+        </button>
+      </h4>
+
+      {error && <p className="gc-error">{error}</p>}
+
+      {loading && <small>กำลังโหลดสมาชิก...</small>}
+
+      {members.map((member) => {
+        const owner = String(member.id) === String(group.ownerId);
+
+        return (
+          <div className="gc-management-member" key={member.id}>
+            <UserAvatar userId={member.id} name={member.name} size={35} />
+
+            <span className="gc-management-name">
+              <strong>{member.name}</strong>
+              <small>@{member.username}</small>
+            </span>
+
+            {owner ? (
+              <span className="gc-owner-badge">Owner</span>
+            ) : isOwner && isPrivate ? (
+              <button
+                type="button"
+                className="gc-remove-user"
+                disabled={saving}
+                title="นำสมาชิกออก"
+                onClick={() => {
+                  if (window.confirm(`นำ ${member.name} ออกจากกลุ่ม?`)) {
+                    manage("remove", member.id);
+                  }
+                }}
+              >
+                <X size={16} />
+              </button>
+            ) : null}
+          </div>
+        );
+      })}
+
+      {isOwner && isPrivate && (
+        <section className="gc-add-member">
+          <h4>เพิ่มสมาชิก</h4>
+
+          <select
+            value={selectedUser}
+            disabled={saving || loading}
+            onChange={(e) => setSelectedUser(e.target.value)}
+          >
+            <option value="">เลือกผู้ใช้งาน</option>
+
+            {availableUsers.map((user) => (
+              <option key={user.id} value={user.id}>
+                {user.name} (@{user.username})
+              </option>
+            ))}
+          </select>
+
+          <button
+            type="button"
+            className="gc-primary"
+            disabled={!selectedUser || saving || loading}
+            onClick={() => manage("add", selectedUser)}
+          >
+            <Plus size={16} />
+            เพิ่มสมาชิก
+          </button>
+        </section>
+      )}
+
+      {!isPrivate && (
+        <p className="gc-org-note">
+          กลุ่มองค์กรเปิดให้ผู้ใช้ที่ยืนยันแล้วทุกคนเข้าถึง
+        </p>
+      )}
+
+      {isOwner && (
+        <section className="gc-danger-zone">
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => {
+              if (
+                window.confirm(
+                  `ยืนยันลบกลุ่ม ${group.name} และประวัติข้อความทั้งหมด?`,
+                )
+              ) {
+                manage("delete");
+              }
+            }}
+          >
+            ลบกลุ่มสนทนา
+          </button>
+
+          <small>ไม่สามารถกู้คืนข้อความหลังจากลบได้</small>
+        </section>
+      )}
+    </aside>
+  );
+}

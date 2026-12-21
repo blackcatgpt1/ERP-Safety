@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
+import { CurrentUserAvatar } from "../../components/UserAvatar";
 
 import {
   MessageSquare,
@@ -25,6 +26,10 @@ import {
   Lock,
   BellOff,
   RotateCcw,
+  Bookmark,
+  Reply,
+  MessageCircle,
+  Copy,
 } from "lucide-react";
 
 import ChatSettings, {
@@ -32,6 +37,9 @@ import ChatSettings, {
 } from "./settings/ChatSettings";
 
 import "./Communication.css";
+import DirectMessages from "./components/DirectMessages";
+import {useChannels,ChannelList,CreateChannel,GroupConversation} from "./components/GroupChannels";
+import {useChatUnread,UnreadBadge} from "../../contexts/ChatUnreadContext";
 
 const initialRooms = [
   {
@@ -79,6 +87,7 @@ const initialRooms = [
 }));
 
 const navigation = [
+  { name: "Saved", icon: Bookmark, id: "saved" },
   {
     name: "แชต",
     icon: MessageSquare,
@@ -136,6 +145,8 @@ function saveStorage(key, value) {
 
 export default function Communication() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const {total:unreadTotal}=useChatUnread();
   const bottomRef = useRef(null);
 
   const [settings, setSettings] = useState(() => ({
@@ -152,13 +163,40 @@ export default function Communication() {
   );
 
   const [activeRoomId, setActiveRoomId] = useState(null);
-  const [activeMenu, setActiveMenu] = useState("chat");
+  const [openTabs, setOpenTabs] = useState([]);
+  const [replyTo, setReplyTo] = useState(null);
+  const [saved, setSaved] = useState(() => loadStorage("safety-chat-saved", []));
+  const [drafts, setDrafts] = useState({});
+  const [jumpId, setJumpId] = useState(null);
+  const composerRef = useRef(null);
+  const [activeMenu, setActiveMenu] = useState(() => ["dm","inbox"].some(key=>new URLSearchParams(location.search).has(key)) ? "users" : "chat");
+  useEffect(() => {
+    if (["dm","inbox"].some(key=>new URLSearchParams(location.search).has(key))) {
+      setActiveMenu("users");
+      setShowDetails(false);
+    }
+  }, [location.key, location.search]);
 
   const [search, setSearch] = useState("");
   const [globalSearch, setGlobalSearch] = useState("");
-  const [message, setMessage] = useState("");
+  const message = drafts[activeRoomId] || "";
+  function setMessage(value) {
+    if (!activeRoomId) return;
+    setDrafts(previous => ({
+      ...previous,
+      [activeRoomId]: typeof value === "function" ? value(previous[activeRoomId] || "") : value,
+    }));
+  }
 
   const [showDetails, setShowDetails] = useState(false);
+  const [showCreateChannel,setShowCreateChannel]=useState(false);
+  const [selectedChannel,setSelectedChannel]=useState(null);
+  const {groups,error:channelError,refresh:refreshChannels}=useChannels();
+  const groupMode=!!selectedChannel && ["chat","channels"].includes(activeMenu);
+  function openChannel(group){
+    setSelectedChannel(group);setActiveMenu("channels");setShowDetails(false);setShowSidebar(false);setGlobalSearch("");
+  }
+  function createdChannel(group){setShowCreateChannel(false);openChannel(group);refreshChannels();}
   const [showEmoji, setShowEmoji] = useState(false);
   const [showSidebar, setShowSidebar] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
@@ -203,6 +241,17 @@ export default function Communication() {
   useEffect(() => {
     saveStorage("safety-chat-messages", messages);
   }, [messages]);
+
+  useEffect(() => {
+    saveStorage("safety-chat-saved", saved);
+  }, [saved]);
+
+  useEffect(() => {
+    if (!jumpId) return;
+    document.getElementById("sc-msg-" + jumpId)?.scrollIntoView({ block: "center" });
+    const timer = setTimeout(() => setJumpId(null), 1600);
+    return () => clearTimeout(timer);
+  }, [jumpId, activeRoomId]);
 
   /* =========================
      SYSTEM THEME
@@ -291,52 +340,61 @@ export default function Communication() {
   function openRoom(room) {
     if (!room || room.archived) return;
 
+    setSelectedChannel(null);
+    setActiveMenu("chat");
     setActiveRoomId(room.id);
+    setOpenTabs(previous => previous.includes(room.id) ? previous : [...previous, room.id]);
     setShowSidebar(false);
     setGlobalSearch("");
-    setMessage("");
+    setReplyTo(null);
     setShowEmoji(false);
   }
 
+  function closeTab(roomId) {
+    const remaining = openTabs.filter(id => id !== roomId);
+    setOpenTabs(remaining);
+    if (activeRoomId === roomId) {
+      setActiveRoomId(remaining.at(-1) || null);
+      setReplyTo(null);
+      setShowEmoji(false);
+      setShowDetails(false);
+    }
+  }
+
   function closeRoom() {
-    setActiveRoomId(null);
-    setShowDetails(false);
-    setMessage("");
+    closeTab(activeRoomId);
+  }
+
+  function goToMessage(roomId, itemId) {
+    const room = rooms.find(r => r.id === roomId && !r.archived);
+    if (!room) return;
+    openRoom(room);
+    setJumpId(itemId);
+  }
+
+  function toggleSaved(itemId) {
+    if (!activeRoom) return;
+    const key = activeRoom.id + ":" + itemId;
+    setSaved(previous => previous.includes(key)
+      ? previous.filter(value => value !== key) : [...previous, key]);
+  }
+
+  function toggleReaction(itemId, emoji) {
+    if (!activeRoom || activeRoom.archived) return;
+    setMessages(previous => ({
+      ...previous,
+      [activeRoom.id]: (previous[activeRoom.id] || []).map(item => {
+        if (item.id !== itemId) return item;
+        const reactions = item.reactions || [];
+        return { ...item, reactions: reactions.includes(emoji)
+          ? reactions.filter(value => value !== emoji)
+          : [...reactions, emoji] };
+      }),
+    }));
   }
 
   function createRoom() {
-    const name = window.prompt("ชื่อห้องสนทนา");
-
-    if (!name?.trim()) return;
-
-    const roomName = name.trim().slice(0, 100);
-
-    const exists = rooms.some(
-      (room) =>
-        room.name.toLowerCase() === roomName.toLowerCase()
-    );
-
-    if (exists) {
-      window.alert("มีห้องสนทนาชื่อนี้อยู่แล้ว");
-      return;
-    }
-
-    const room = {
-      id: crypto.randomUUID(),
-      name: roomName,
-      description: "",
-      color: settings.accent || "#208c83",
-      pinned: false,
-      muted: false,
-      private: false,
-      archived: false,
-    };
-
-    setRooms((previous) => [...previous, room]);
-
-    setActiveMenu("chat");
-
-    openRoom(room);
+    setShowCreateChannel(true);
   }
 
   function togglePin(roomId) {
@@ -430,6 +488,8 @@ export default function Communication() {
         minute: "2-digit",
       }),
       edited: false,
+      replyTo: replyTo ? { id: replyTo.id, sender: replyTo.sender, text: replyTo.text } : null,
+      reactions: [],
     };
 
     setMessages((previous) => ({
@@ -441,7 +501,9 @@ export default function Communication() {
     }));
 
     setMessage("");
+    setReplyTo(null);
     setShowEmoji(false);
+    composerRef.current?.focus();
   }
 
   function editMessage(item) {
@@ -512,6 +574,14 @@ export default function Communication() {
       )
     : [];
 
+  const savedResults = availableRooms.flatMap(room =>
+    (messages[room.id] || []).filter(item => saved.includes(room.id + ":" + item.id))
+      .map(item => ({ room, item })));
+  const messageResults = globalSearch.trim() ? availableRooms.flatMap(room =>
+    (messages[room.id] || []).filter(item =>
+      (item.text || "").toLowerCase().includes(globalSearch.trim().toLowerCase()))
+      .map(item => ({ room, item }))).slice(0, 30) : [];
+
   /* =========================
      ROOM COMPONENT
   ========================= */
@@ -561,7 +631,7 @@ export default function Communication() {
         isLightTheme ? "sc-light" : ""
       } ${
         settings.density === "compact" ? "sc-compact" : ""
-      }`}
+      } ${activeMenu === "users" ? "sc-direct-mode" : ""}`}
       style={{
         "--sc-primary": settings.accent,
         "--sc-active": `${settings.accent}33`,
@@ -614,7 +684,7 @@ export default function Communication() {
 
           {globalSearch.trim() && (
             <div className="sc-search-results">
-              {globalResults.length === 0 && (
+              {globalResults.length === 0 && messageResults.length === 0 && (
                 <p>ไม่พบห้องสนทนา</p>
               )}
 
@@ -625,6 +695,13 @@ export default function Communication() {
                 >
                   <Hash size={16} />
                   {room.name}
+                </button>
+              ))}
+              {messageResults.map(({room, item}) => (
+                <button key={room.id + item.id} className="sc-result-message"
+                  onClick={() => goToMessage(room.id, item.id)}>
+                  <MessageCircle size={16} />
+                  <span><strong>#{room.name} · {item.sender}</strong><small>{item.text}</small></span>
                 </button>
               ))}
             </div>
@@ -751,7 +828,7 @@ export default function Communication() {
                   }}
                   title={name}
                 >
-                  <Icon size={19} />
+                  <span className="sc-rail-icon"><Icon size={19}/>{id==="users" && <UnreadBadge count={unreadTotal} className="sc-rail-badge"/>}</span>
                   <span>{name}</span>
                 </button>
               )
@@ -840,6 +917,7 @@ export default function Communication() {
             "channels",
           ].includes(activeMenu) && (
             <>
+              {activeMenu !== "pinned" && <ChannelList groups={groups} error={channelError} search={search} selected={groupMode?selectedChannel.id:null} onSelect={openChannel} onCreate={createRoom}/>}
               {activeMenu !== "channels" && (
                 <section className="sc-list-section">
                   <h4>
@@ -879,6 +957,19 @@ export default function Communication() {
                 </section>
               )}
             </>
+          )}
+
+          {activeMenu === "saved" && (
+            <section className="sc-list-section">
+              <h4><Bookmark size={14}/> Saved messages</h4>
+              {!savedResults.length && <p className="sc-small-note">No saved messages yet.</p>}
+              {savedResults.map(({room, item}) => (
+                <button className="sc-saved-item" key={room.id + item.id}
+                  onClick={() => goToMessage(room.id, item.id)}>
+                  <strong>#{room.name}</strong><span>{item.text}</span>
+                </button>
+              ))}
+            </section>
           )}
 
           {activeMenu === "users" && (
@@ -952,7 +1043,19 @@ export default function Communication() {
         ========================= */}
 
         <main className="sc-workspace">
-          {!activeRoom ? (
+          {!groupMode && openTabs.length > 0 && <div className="sc-tabs" role="tablist" aria-label="Open conversations">
+            {openTabs.map(id => {
+              const room = availableRooms.find(r => r.id === id);
+              if (!room) return null;
+              return <div className={"sc-tab " + (id === activeRoomId ? "sc-tab-active" : "")} key={id}>
+                <button role="tab" aria-selected={id === activeRoomId} onClick={() => openRoom(room)}>
+                  <Hash size={14}/><span>{room.name}</span>
+                </button>
+                <button title="Close tab" aria-label={"Close " + room.name} onClick={() => closeTab(id)}><X size={14}/></button>
+              </div>;
+            })}
+          </div>}
+          {activeMenu === "users" ? <DirectMessages /> : groupMode ? <GroupConversation key={selectedChannel.id} group={groups.find(g=>g.id===selectedChannel.id)||selectedChannel} onBack={()=>{setSelectedChannel(null);setShowSidebar(true);}}/> : !activeRoom ? (
             <div className="sc-welcome">
               <MessageSquare
                 size={65}
@@ -1091,7 +1194,8 @@ export default function Communication() {
                 {currentMessages.map((item) => (
                   <article
                     key={item.id}
-                    className="sc-message"
+                    id={"sc-msg-" + item.id}
+                    className={"sc-message" + (jumpId === item.id ? " sc-message-highlight" : "")}
                   >
                     <div className="sc-avatar">
                       {item.sender
@@ -1116,12 +1220,29 @@ export default function Communication() {
                         )}
                       </div>
 
-                      <div className="sc-message-text">
-                        {item.text}
-                      </div>
+                      {item.replyTo && <button className="sc-reply-quote" type="button"
+                        onClick={() => goToMessage(activeRoom.id, item.replyTo.id)}>
+                        <strong>{item.replyTo.sender}</strong><span>{item.replyTo.text}</span>
+                      </button>}
+                      <div className="sc-message-text">{item.text}</div>
+                      {!!item.reactions?.length && <div className="sc-reactions">
+                        {item.reactions.map(emoji => <button key={emoji} type="button"
+                          className="sc-reaction-active" onClick={() => toggleReaction(item.id, emoji)}>{emoji} 1</button>)}
+                      </div>}
 
                       {!activeRoom.archived && (
                         <div className="sc-message-actions">
+                          <button type="button" title="Reply" onClick={() => {
+                            setReplyTo(item);
+                            composerRef.current?.focus();
+                          }}><Reply size={15}/></button>
+                          <button type="button" title="Like" onClick={() => toggleReaction(item.id, "👍")}>👍</button>
+                          <button type="button" title="Heart" onClick={() => toggleReaction(item.id, "❤️")}>❤️</button>
+                          <button type="button" title="Save message" aria-pressed={saved.includes(activeRoom.id + ":" + item.id)}
+                            onClick={() => toggleSaved(item.id)}>
+                            <Bookmark size={15} fill={saved.includes(activeRoom.id + ":" + item.id) ? "currentColor" : "none"}/>
+                          </button>
+                          <button type="button" title="Copy message" onClick={() => navigator.clipboard.writeText(item.text).catch(() => window.prompt("Copy message", item.text))}><Copy size={15}/></button>
                           <button
                             onClick={() =>
                               editMessage(item)
@@ -1197,8 +1318,12 @@ export default function Communication() {
                     </div>
                   )}
 
+                  {replyTo && <div className="sc-compose-reply">
+                    <Reply size={17}/><span><strong>Replying to {replyTo.sender}</strong><small>{replyTo.text}</small></span>
+                    <button type="button" title="Cancel reply" onClick={() => setReplyTo(null)}><X size={17}/></button>
+                  </div>}
                   <div className="sc-input-box">
-                    <input
+                    <textarea ref={composerRef} rows={2}
                       placeholder={`ส่งข้อความถึง #${activeRoom.name}`}
                       value={message}
                       onChange={(event) =>
@@ -1208,14 +1333,9 @@ export default function Communication() {
                       }
                       maxLength={4000}
                       onKeyDown={(event) => {
-                        if (
-                          event.key === "Enter" &&
-                          (
-                            !settings.enterToSend ||
-                            event.nativeEvent.isComposing
-                          )
-                        ) {
+                        if (event.key === "Enter" && !event.shiftKey && settings.enterToSend && !event.nativeEvent.isComposing) {
                           event.preventDefault();
+                          event.currentTarget.form?.requestSubmit();
                         }
                       }}
                     />
@@ -1257,7 +1377,7 @@ export default function Communication() {
             ROOM DETAILS
         ========================= */}
 
-        {showDetails && activeRoom && (
+        {!groupMode && activeMenu !== "users" && showDetails && activeRoom && (
           <aside className="sc-details">
             <div className="sc-detail-header">
               <strong>Room Details</strong>
@@ -1355,6 +1475,7 @@ export default function Communication() {
           SETTINGS WINDOW
       ========================= */}
 
+      {showCreateChannel && <CreateChannel onClose={()=>setShowCreateChannel(false)} onCreated={createdChannel}/>}
       {showSettings && (
         <ChatSettings
           settings={settings}

@@ -597,3 +597,13 @@
 .gc-list .gc-room-unread {
     background-color: rgba(239, 68, 68, 0.05);
 }
+
+.gc-composer { position: relative; }
+.gc-composer > .gc-media-tools.dm-media-tools { gap: 5px; }
+.sc-app .gc-composer .gc-media-tools button { min-width: 34px; }
+.gc-message p.gc-big-sticker { font-size: 50px; line-height: 1.2; background: transparent; border: none; padding: 5px; }
+.gc-own .dm-giphy-message { margin-left: auto; }
+.gc-composer > .gc-media-pending.dm-pending-file { max-width: 460px; align-items: center; }
+.gc-composer .gc-media-pending .chat-media-video { width: 120px; max-height: 84px; }
+.gc-media-pending span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.gc-media-pending span small, .gc-media-pending span strong { display: block; }

@@ -11,13 +11,22 @@ import {
   Send,
   RefreshCw,
   ArrowLeft,
+  Paperclip,
+  Image,
+  Smile,
+  FileText,
 } from "lucide-react";
 import { API_BASE } from "../../../config/api";
 import { useAuth } from "../../../contexts/AuthContext";
 import "./GroupChannels.css";
 import ConversationPinMenu from "./ConversationPinMenu";
 import UserAvatar from "../../../components/UserAvatar";
-import ChatCapture, {CaptureButtons,captureBase64} from "./ChatCapture";
+import ChatCapture, {CaptureButtons,captureBase64,MEDIA_LIMIT} from "./ChatCapture";
+import GifPicker, {parseGiphy, packGiphy, useGiphyMessages, GifMessage} from "./GifPicker";
+import "./DirectMessages.css";
+
+const GROUP_FILE_ACCEPT = ".jpg,.jpeg,.png,.webp,.gif,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip,.7z,.webm,.mp4";
+const GROUP_STICKERS = ["👍","🎉","❤️","😂","🙏","✅","🙌","😎","💯","🔥","😊","👋"];
 
 async function request(path, options = {}) {
   const res = await fetch(API_BASE + "/communication" + path, {
@@ -442,8 +451,31 @@ export function GroupConversation({ group, onBack, active: tabActive = true }) {
   const [captureMode,setCaptureMode]=useState(null);
   const [media,setMedia]=useState(null);
   const [mediaPreview,setMediaPreview]=useState("");
-  useEffect(()=>{if(!tabActive)setCaptureMode(null);},[tabActive]);
-  useEffect(()=>{if(!media){setMediaPreview("");return;}const url=URL.createObjectURL(media);setMediaPreview(url);return ()=>URL.revokeObjectURL(url);},[media]);
+  const [showGifPicker,setShowGifPicker]=useState(false);
+  const [selectedGif,setSelectedGif]=useState(null);
+  const [showStickers,setShowStickers]=useState(false);
+  const fileInput=useRef(null), imageInput=useRef(null), gifInput=useRef(null);
+  const giphyMessages=useGiphyMessages(items.filter(item=>!item.attachment));
+  useEffect(()=>{
+    if(!tabActive){setCaptureMode(null);setShowGifPicker(false);setShowStickers(false);}
+  },[tabActive]);
+  useEffect(()=>{
+    if(!media || !/\.(jpg|jpeg|png|webp|gif|mp4|webm)$/i.test(media.name)){setMediaPreview("");return;}
+    const url=URL.createObjectURL(media);setMediaPreview(url);return ()=>URL.revokeObjectURL(url);
+  },[media]);
+  function chooseMedia(value){
+    if(!value || busy.current) return;
+    if(!value.size || value.size>MEDIA_LIMIT){setSendError("File must be 4 MB or smaller");return;}
+    if(!GROUP_FILE_ACCEPT.split(",").some(ext=>value.name.toLowerCase().endsWith(ext))){setSendError("Unsupported file type");return;}
+    setMedia(value);setSelectedGif(null);setShowGifPicker(false);setShowStickers(false);setSendError("");
+  }
+  function pickMedia(e){chooseMedia(e.target.files?.[0]);e.target.value="";}
+  function selectGif(value){
+    if(busy.current)return;
+    setSelectedGif(value);setMedia(null);setShowGifPicker(false);setShowStickers(false);setSendError("");
+  }
+  function openCapture(mode){setShowGifPicker(false);setShowStickers(false);setCaptureMode(mode);}
+
 
   const [memberCount, setMemberCount] = useState(group.memberCount);
 
@@ -545,8 +577,10 @@ export function GroupConversation({ group, onBack, active: tabActive = true }) {
   }, [path, showMembers,tabActive]);
   async function submit(e) {
     e.preventDefault();
-    const text = draft.trim();
+    const caption = draft.trim();
+    const text = selectedGif ? packGiphy(selectedGif.id, caption) : caption;
     if ((!text && !media) || busy.current) return;
+    if ([...text].length > 4000){setSendError("Message is too long");return;}
     busy.current = true;
     setSending(true);
     setSendError("");
@@ -561,8 +595,11 @@ export function GroupConversation({ group, onBack, active: tabActive = true }) {
       });
       stick.current = true;
       setItems((old) => merge(old, [msg]));
-      setDraft((v) => (v.trim() === text ? "" : v));
+      setDraft("");
       setMedia(null);
+      setSelectedGif(null);
+      setShowGifPicker(false);
+      setShowStickers(false);
       pending.current = null;
     } catch (e) {
       setSendError(e.message);
@@ -631,7 +668,8 @@ export function GroupConversation({ group, onBack, active: tabActive = true }) {
             </div>
           )}
           {items.map((m) => {
-            const own = m.senderId === me;
+            const own = String(m.senderId) === me;
+            const gif = !m.attachment ? parseGiphy(m.text) : null;
             return (
               <article
                 key={m.id}
@@ -649,7 +687,8 @@ export function GroupConversation({ group, onBack, active: tabActive = true }) {
                       })}
                     </small>
                   </div>
-                  {(!m.attachment || m.text !== "[File] "+m.attachment.name) && <p>{m.text}</p>}
+                  {gif ? <GifMessage message={gif} entry={giphyMessages.media[gif.id]} loading={giphyMessages.loading} error={giphyMessages.error}/>
+                    : (!m.attachment || m.text !== "[File] "+m.attachment.name) && <p className={GROUP_STICKERS.includes(m.text)?"gc-big-sticker":undefined}>{m.text}</p>}
                   {m.attachment && <div className="gc-media-attachment">
                     {m.attachment.mime.startsWith("image/") && <img src={API_BASE+"/communication"+path+"/files/"+m.attachment.id} alt={m.attachment.name} loading="lazy"/>}
                     {m.attachment.mime.startsWith("video/") && <video className="chat-media-video" src={API_BASE+"/communication"+path+"/files/"+m.attachment.id} controls playsInline preload="metadata"/>}
@@ -676,9 +715,32 @@ export function GroupConversation({ group, onBack, active: tabActive = true }) {
         )}
       </div>
       <form className="gc-composer" onSubmit={submit}>
-        {tabActive && captureMode && <ChatCapture mode={captureMode} onClose={()=>setCaptureMode(null)} onSelect={value=>{setMedia(value);setCaptureMode(null);setSendError("");}}/>}
-        {media && <div className="gc-media-pending">{media.type.startsWith("video/")?<video className="chat-media-video" src={mediaPreview} controls playsInline/>:<img src={mediaPreview} alt="Attachment preview" width="70"/>}<span>{media.name}</span><button type="button" disabled={sending} onClick={()=>setMedia(null)} aria-label="Remove attachment"><X size={18}/></button></div>}
-        <div className="gc-media-tools"><CaptureButtons disabled={sending} onOpen={setCaptureMode}/></div>
+        <input type="file" ref={fileInput} accept={GROUP_FILE_ACCEPT} onChange={pickMedia} hidden/>
+        <input type="file" ref={imageInput} accept="image/jpeg,image/png,image/webp,image/gif" onChange={pickMedia} hidden/>
+        <input type="file" ref={gifInput} accept=".gif,image/gif" onChange={pickMedia} hidden/>
+        {tabActive && captureMode && <ChatCapture mode={captureMode} onClose={()=>setCaptureMode(null)} onSelect={value=>{chooseMedia(value);setCaptureMode(null);}}/>}
+        {media && <div className="gc-media-pending dm-pending-file">
+          {mediaPreview ? (/\.(webm|mp4)$/i.test(media.name) ? <video className="chat-media-video" src={mediaPreview} controls playsInline/> : <img src={mediaPreview} alt="Attachment preview"/>) : <FileText size={23}/>}
+          <span><strong>{media.name}</strong><small>{Math.max(1,Math.round(media.size/1024))} KB</small></span>
+          <button type="button" disabled={sending} onClick={()=>setMedia(null)} aria-label="Remove attachment"><X size={18}/></button>
+        </div>}
+        {selectedGif && <div className="gc-media-pending dm-pending-file dm-gif-pending">
+          <img src={selectedGif.url} alt={selectedGif.name} referrerPolicy="no-referrer"/>
+          <span><strong>{selectedGif.name}</strong><small>Powered by GIPHY</small></span>
+          <button type="button" disabled={sending} onClick={()=>setSelectedGif(null)} aria-label="Remove GIF"><X size={18}/></button>
+        </div>}
+        {tabActive && showGifPicker && <GifPicker onSelect={selectGif} onClose={()=>setShowGifPicker(false)} onUpload={()=>{setShowGifPicker(false);gifInput.current?.click();}}/>}
+        {tabActive && showStickers && <section className="dm-sticker-picker">
+          <header><strong>Stickers</strong><button type="button" title="Close" onClick={()=>setShowStickers(false)}><X size={16}/></button></header>
+          <div>{GROUP_STICKERS.map(emoji=><button key={emoji} type="button" title={"Use "+emoji} disabled={sending} onClick={()=>{setSelectedGif(null);setMedia(null);setDraft(emoji);setShowStickers(false);}}>{emoji}</button>)}</div>
+        </section>}
+        <div className="gc-media-tools dm-media-tools">
+          <button type="button" title="Attach a file" aria-label="Attach a file" disabled={sending} onClick={()=>fileInput.current?.click()}><Paperclip size={18}/></button>
+          <button type="button" title="Attach an image" aria-label="Attach an image" disabled={sending} onClick={()=>imageInput.current?.click()}><Image size={18}/></button>
+          <CaptureButtons disabled={sending} onOpen={openCapture}/>
+          <button type="button" title="Search GIFs" disabled={sending} aria-expanded={showGifPicker} onClick={()=>{setShowGifPicker(v=>!v);setShowStickers(false);}}>GIF</button>
+          <button type="button" title="Choose a sticker" aria-label="Choose a sticker" disabled={sending} aria-expanded={showStickers} onClick={()=>{setShowStickers(v=>!v);setShowGifPicker(false);}}><Smile size={18}/></button>
+        </div>
         {sendError && (
           <p role="alert" className="gc-error">
             {sendError}
@@ -691,6 +753,11 @@ export function GroupConversation({ group, onBack, active: tabActive = true }) {
             placeholder={"ส่งข้อความถึง #" + group.name}
             maxLength={4000}
             value={draft}
+            disabled={sending}
+            onPaste={e=>{
+              const file=[...e.clipboardData.items].find(item=>item.kind==="file");
+              if(file){e.preventDefault();chooseMedia(file.getAsFile());}
+            }}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
               if (
@@ -707,7 +774,7 @@ export function GroupConversation({ group, onBack, active: tabActive = true }) {
             type="submit"
             className="gc-primary"
             title="ส่งข้อความ"
-            disabled={(!draft.trim() && !media) || sending}
+            disabled={(!draft.trim() && !media && !selectedGif) || sending}
           >
             <Send size={20} />
           </button>

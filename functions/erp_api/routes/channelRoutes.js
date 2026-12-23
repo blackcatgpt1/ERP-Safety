@@ -224,7 +224,6 @@ function createChannelRoutes(db = pool, authenticate = authenticateSession) {
       }
       if(match[2]==="file"){
         const f=attachments.parseAttachment(await body(req,attachments.MAX_FILE_REQUEST));
-        if(!f.mime.startsWith("image/")&&!f.mime.startsWith("video/"))throw fail(400,"Only photo and video are supported");
         await db.query(`WITH new_message AS (
           INSERT INTO communication.channel_messages(channel_id,sender_id,body,client_id)
           SELECT c.id,$1,$3,$4 FROM communication.channels c WHERE c.id=$2 AND ${access}

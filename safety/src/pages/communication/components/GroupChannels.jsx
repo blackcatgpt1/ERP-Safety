@@ -24,9 +24,9 @@ import UserAvatar from "../../../components/UserAvatar";
 import ChatCapture, {CaptureButtons,captureBase64,MEDIA_LIMIT} from "./ChatCapture";
 import GifPicker, {parseGiphy, packGiphy, useGiphyMessages, GifMessage} from "./GifPicker";
 import "./DirectMessages.css";
+import EmojiPicker, {isSingleEmoji} from "./EmojiPicker";
 
 const GROUP_FILE_ACCEPT = ".jpg,.jpeg,.png,.webp,.gif,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip,.7z,.webm,.mp4";
-const GROUP_STICKERS = ["👍","🎉","❤️","😂","🙏","✅","🙌","😎","💯","🔥","😊","👋"];
 
 async function request(path, options = {}) {
   const res = await fetch(API_BASE + "/communication" + path, {
@@ -688,7 +688,7 @@ export function GroupConversation({ group, onBack, active: tabActive = true }) {
                     </small>
                   </div>
                   {gif ? <GifMessage message={gif} entry={giphyMessages.media[gif.id]} loading={giphyMessages.loading} error={giphyMessages.error}/>
-                    : (!m.attachment || m.text !== "[File] "+m.attachment.name) && <p className={GROUP_STICKERS.includes(m.text)?"gc-big-sticker":undefined}>{m.text}</p>}
+                    : (!m.attachment || m.text !== "[File] "+m.attachment.name) && <p className={isSingleEmoji(m.text)?"gc-big-sticker":undefined}>{m.text}</p>}
                   {m.attachment && <div className="gc-media-attachment">
                     {m.attachment.mime.startsWith("image/") && <img src={API_BASE+"/communication"+path+"/files/"+m.attachment.id} alt={m.attachment.name} loading="lazy"/>}
                     {m.attachment.mime.startsWith("video/") && <video className="chat-media-video" src={API_BASE+"/communication"+path+"/files/"+m.attachment.id} controls playsInline preload="metadata"/>}
@@ -730,10 +730,8 @@ export function GroupConversation({ group, onBack, active: tabActive = true }) {
           <button type="button" disabled={sending} onClick={()=>setSelectedGif(null)} aria-label="Remove GIF"><X size={18}/></button>
         </div>}
         {tabActive && showGifPicker && <GifPicker onSelect={selectGif} onClose={()=>setShowGifPicker(false)} onUpload={()=>{setShowGifPicker(false);gifInput.current?.click();}}/>}
-        {tabActive && showStickers && <section className="dm-sticker-picker">
-          <header><strong>Stickers</strong><button type="button" title="Close" onClick={()=>setShowStickers(false)}><X size={16}/></button></header>
-          <div>{GROUP_STICKERS.map(emoji=><button key={emoji} type="button" title={"Use "+emoji} disabled={sending} onClick={()=>{setSelectedGif(null);setMedia(null);setDraft(emoji);setShowStickers(false);}}>{emoji}</button>)}</div>
-        </section>}
+        {tabActive && showStickers && <EmojiPicker accountId={me} disabled={sending}
+          onClose={()=>setShowStickers(false)} onSelect={emoji=>setDraft(value=>(value+emoji).length<=4000?value+emoji:value)}/>}
         <div className="gc-media-tools dm-media-tools">
           <button type="button" title="Attach a file" aria-label="Attach a file" disabled={sending} onClick={()=>fileInput.current?.click()}><Paperclip size={18}/></button>
           <button type="button" title="Attach an image" aria-label="Attach an image" disabled={sending} onClick={()=>imageInput.current?.click()}><Image size={18}/></button>

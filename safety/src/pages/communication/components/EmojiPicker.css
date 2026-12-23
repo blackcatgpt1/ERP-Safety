@@ -1,0 +1,20 @@
+.safety-emoji-panel{position:absolute;left:16px;bottom:calc(100% + 8px);z-index:42;display:flex;flex-direction:column;width:min(420px,calc(100vw - 48px));max-height:min(465px,calc(100dvh - 180px));padding:12px;gap:10px;background:var(--sc-sidebar,#fff);color:var(--sc-text,#172033);border:1px solid var(--sc-border,#dce2ea);border-radius:14px;box-shadow:0 12px 38px #10182730;box-sizing:border-box;font-family:inherit}
+.safety-emoji-header,.safety-emoji-panel footer{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.safety-emoji-header strong{font-size:15px;font-weight:700}
+.sc-app .safety-emoji-panel button{display:grid;place-items:center;background:transparent;border:none;color:var(--sc-muted,#64748b);border-radius:7px;padding:0;cursor:pointer;flex-shrink:0}
+.sc-app .safety-emoji-panel button:hover,.sc-app .safety-emoji-panel button:focus-visible{background:var(--sc-active,#e6e8ff);color:var(--sc-text,#172033)}
+.safety-emoji-header button,.safety-emoji-search button{width:28px;height:28px}
+.safety-emoji-search{display:flex;align-items:center;gap:8px;border:1px solid var(--sc-border,#dce2ea);background:var(--sc-input,#fff);padding:6px 9px;border-radius:8px;color:var(--sc-muted,#64748b)}
+.safety-emoji-search input{background:transparent;border:0;outline:none;min-width:0;width:100%;color:var(--sc-text,#172033);font:inherit;font-size:13px}
+.safety-emoji-categories{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:3px;padding:0 0 7px;border-bottom:1px solid var(--sc-border,#dce2ea)}
+.sc-app .safety-emoji-categories button{height:32px;min-width:0}
+.sc-app .safety-emoji-categories button[aria-pressed=true]{color:var(--sc-text,#172033);background:var(--sc-active,#e6e8ff);box-shadow:inset 0 -2px 0 var(--sc-accent,#6d5ddd)}
+.safety-emoji-scroll{min-height:0;max-height:306px;overflow-y:auto;overscroll-behavior:contain;padding-right:4px;scrollbar-width:thin}
+.safety-emoji-scroll h4{font-size:12px;margin:3px 0 8px;color:var(--sc-muted,#64748b);font-weight:600}
+.safety-emoji-scroll section+section{margin-top:14px}
+.safety-emoji-grid{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:3px}
+.sc-app .safety-emoji-grid button{font-family:"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif;font-size:25px;line-height:1.15;aspect-ratio:1;min-height:31px;color:inherit}
+.sc-app .safety-emoji-grid button:disabled{opacity:.5;cursor:not-allowed}
+.safety-emoji-empty{padding:18px 6px;text-align:center;font-size:12px;color:var(--sc-muted,#64748b)}
+.safety-emoji-panel footer{border-top:1px solid var(--sc-border,#dce2ea);padding-top:8px;color:var(--sc-muted,#64748b);font-size:11px}
+@media(max-width:600px){.safety-emoji-panel{left:6px;width:min(390px,calc(100vw - 20px));padding:9px}.safety-emoji-grid{grid-template-columns:repeat(8,minmax(0,1fr))}.sc-app .safety-emoji-grid button{font-size:23px}}

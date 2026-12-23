@@ -19,6 +19,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { API_BASE } from "../../../config/api";
 import "./DirectMessages.css";
 import ImagePreview from "./ImagePreview";
+import EmojiPicker, {isSingleEmoji} from "./EmojiPicker";
 import ChatCapture, { CaptureButtons } from "./ChatCapture";
 import GifPicker, {
   parseGiphy,
@@ -58,20 +59,6 @@ async function request(path, options = {}) {
 const MAX_FILE_BYTES = 4 * 1024 * 1024;
 const FILE_ACCEPT =
   ".jpg,.jpeg,.png,.webp,.gif,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip,.7z,.webm,.mp4";
-const STICKERS = [
-  "👍",
-  "🎉",
-  "❤️",
-  "😂",
-  "🙏",
-  "✅",
-  "🙌",
-  "😎",
-  "💯",
-  "🔥",
-  "😊",
-  "👋",
-];
 function readBase64(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -478,7 +465,7 @@ function Conversation({ peer, me, onBack, active = true }) {
                     <div
                       className={
                         "dm-bubble" +
-                        (STICKERS.includes(item.text) ? " dm-sticker" : "")
+                        (isSingleEmoji(item.text) ? " dm-sticker" : "")
                       }
                     >
                       {item.text}
@@ -570,36 +557,8 @@ function Conversation({ peer, me, onBack, active = true }) {
             }}
           />
         )}
-        {showStickers && (
-          <div className="dm-sticker-picker">
-            <header>
-              <strong>Stickers</strong>
-              <button
-                type="button"
-                onClick={() => setShowStickers(false)}
-                title="Close"
-              >
-                <X size={16} />
-              </button>
-            </header>
-            <div>
-              {STICKERS.map((emoji) => (
-                <button
-                  type="button"
-                  key={emoji}
-                  title={"Use " + emoji}
-                  onClick={() => {
-                    setSelectedGif(null);
-                    setDraft(emoji);
-                    setShowStickers(false);
-                  }}
-                >
-                  {emoji}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
+        {active && showStickers && <EmojiPicker accountId={me} disabled={sending}
+          onClose={()=>setShowStickers(false)} onSelect={emoji=>setDraft(value=>(value+emoji).length<=4000?value+emoji:value)}/>}
         {active && captureMode && <ChatCapture mode={captureMode} onClose={()=>setCaptureMode(null)} onSelect={value=>{chooseFile(value);setCaptureMode(null);}}/>}
         <div className="dm-media-tools">
           <button
@@ -618,7 +577,7 @@ function Conversation({ peer, me, onBack, active = true }) {
           >
             <Image size={18} />
           </button>
-          <CaptureButtons disabled={sending} onOpen={setCaptureMode}/>
+          <CaptureButtons disabled={sending} onOpen={mode=>{setShowStickers(false);setShowGifPicker(false);setCaptureMode(mode);}}/>
           <button
             type="button"
             title="Search GIFs"

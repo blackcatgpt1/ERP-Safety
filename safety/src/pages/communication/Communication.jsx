@@ -42,6 +42,7 @@ import ChatSettings, {
 
 import "./Communication.css";
 import DirectMessages from "./components/DirectMessages";
+import { CallProvider } from "./components/ChatCalls";
 import {useChannels,useChannelUnread,ChannelList,CreateChannel,GroupConversation} from "./components/GroupChannels";
 import {useChatUnread,UnreadBadge} from "../../contexts/ChatUnreadContext";
 
@@ -149,7 +150,7 @@ function saveStorage(key, value) {
 
 export default function Communication() {
   const { user } = useAuth();
-  return <ChatWorkspace key={String(user?.id || "signed-out")} accountId={user?.id} />;
+  return <CallProvider key={String(user?.id || "signed-out")} accountId={user?.id}><ChatWorkspace accountId={user?.id} /></CallProvider>;
 }
 
 function ChatWorkspace({accountId}) {

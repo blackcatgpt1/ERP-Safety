@@ -8,6 +8,7 @@ const localAuthRoutes = require("./routes/localAuthRoutes");
 const passkeyRoutes = require("./routes/passkeyRoutes");
 const directMessageRoutes = require("./routes/directMessageRoutes");
 const channelRoutes = require("./routes/channelRoutes");
+const callRoutes = require("./routes/callRoutes");
 const profileRoutes = require("./routes/profileRoutes");
 
 module.exports = async (req, res) => {
@@ -71,6 +72,10 @@ if (await profileRoutes(req, res, path)) {
 }
 
 if (await channelRoutes(req, res, path)) {
+    return;
+}
+
+if (await callRoutes(req, res, path)) {
     return;
 }
 

@@ -2,6 +2,8 @@ import { Fragment, useEffect, useRef, useState } from "react";
 
 import {
   ArrowLeft,
+  Phone,
+  Video,
   MessageCircle,
   RefreshCw,
   Search,
@@ -33,6 +35,7 @@ import {
   UnreadBadge,
 } from "../../../contexts/ChatUnreadContext";
 import UserAvatar from "../../../components/UserAvatar";
+import { useChatCalls } from "./ChatCalls";
 function Initial({ name }) {
     return (
         <span className="dm-avatar">
@@ -119,6 +122,7 @@ function locateNewBoundary(data, peerId, firstLoad, seen, highWater) {
   );
 }
 function Conversation({ peer, me, onBack, active = true }) {
+  const {startCall,busy:callBusy,ready:callReady}=useChatCalls();
   const [items, setItems] = useState([]);
   const [showGifPicker, setShowGifPicker] = useState(false);
   const [selectedGif, setSelectedGif] = useState(null);

@@ -672,3 +672,86 @@
 .sc-unread-badge{background:#e63c55;color:#fff;border-radius:999px;min-width:18px;height:18px;box-sizing:border-box;padding:0 5px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;line-height:1;flex-shrink:0;vertical-align:middle}
 .erp-chat-badge{margin-left:auto}
 .sc-rail-badge{position:absolute;top:-8px;right:-12px;z-index:1;box-shadow:0 0 0 2px var(--sc-rail)}
+
+/* Shared tabs for direct messages and group conversations */
+.sc-chat-tab-panel {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+}
+.sc-chat-tab-panel[hidden] {
+    display: none !important;
+}
+.sc-tabs .sc-tab {
+    flex: 0 0 auto;
+    max-width: 240px;
+}
+.sc-tabs .sc-tab button[role="tab"] {
+    max-width: 205px;
+}
+.sc-tabs .sc-tab svg,
+.sc-tabs .sc-unread-badge {
+    flex-shrink: 0;
+}
+.sc-tabs .sc-tab-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.sc-tabs .sc-new-chat-tab {
+    flex: 0 0 auto;
+    align-self: center;
+}
+
+/* Pin controls: independent buttons, no nested clickable elements. */
+.sc-pin-row {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    width: 100%;
+    min-width: 0;
+    border-radius: 7px;
+}
+.sc-app .sc-pin-row > .sc-room,
+.sc-app .sc-pin-row > .dm-contact {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+}
+.sc-pin-row:hover { background: var(--sc-hover); }
+.sc-pin-row .sc-pin-name { flex: 1; min-width: 0; }
+.sc-app .sc-pin-row .sc-unread-badge { margin-left: auto; flex-shrink: 0; }
+.sc-app .sc-pin-row .sc-pin-trigger {
+    flex-shrink: 0;
+    padding: 5px 4px;
+    gap: 2px;
+    color: var(--sc-muted);
+    min-height: 30px;
+    opacity: .72;
+}
+.sc-app .sc-pin-row:hover .sc-pin-trigger,
+.sc-app .sc-pin-row .sc-pin-trigger:focus-visible,
+.sc-app .sc-pin-row .sc-pin-trigger-open { opacity: 1; }
+.sc-pin-trigger .sc-pin-marker { color: var(--sc-primary); }
+.sc-pin-menu {
+    position: fixed;
+    z-index: 120;
+    box-sizing: border-box;
+    padding: 4px;
+    border-radius: 8px;
+    background: var(--sc-topbar);
+    border: 1px solid var(--sc-border);
+    box-shadow: 0 8px 24px #0003;
+}
+.sc-app .sc-pin-menu button {
+    width: 100%;
+    justify-content: flex-start;
+    padding: 10px;
+    color: var(--sc-text);
+    font-size: 13px;
+    text-align: left;
+}
+.sc-pin-menu button svg { flex-shrink: 0; color: var(--sc-primary); }
+.sc-app .sc-pin-menu button:focus-visible,
+.sc-app .sc-pin-row button:focus-visible { outline: 2px solid var(--sc-primary); outline-offset: -2px; }

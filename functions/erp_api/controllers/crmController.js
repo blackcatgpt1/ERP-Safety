@@ -1,7 +1,7 @@
 "use strict";
 
 const crmService = require("../services/crmService");
-const { requireAdmin } = require("../middleware/adminMiddleware");
+const { requirePermission, hasPermission } = require("../middleware/permissionMiddleware");
 
 function sendJSON(res, statusCode, data) {
     res.writeHead(statusCode, {
@@ -12,9 +12,9 @@ function sendJSON(res, statusCode, data) {
     res.end(JSON.stringify(data));
 }
 
-async function handleRequest(req, res, callback) {
+async function handleRequest(req, res, callback, additionalPermission) {
     try {
-        const auth = await requireAdmin(req);
+        const auth = await requirePermission(req, "crm.view");
 
         if (!auth.success) {
             return sendJSON(res, auth.statusCode, {
@@ -23,6 +23,9 @@ async function handleRequest(req, res, callback) {
             });
         }
 
+        if (additionalPermission && !hasPermission(auth.user, additionalPermission)) {
+            return sendJSON(res, 403, { success: false, message: "Permission denied" });
+        }
         const data = await callback();
 
         return sendJSON(res, 200, {
@@ -75,7 +78,7 @@ async function getLeads(req, res) {
             status: url.searchParams.get("status"),
             source: url.searchParams.get("source")
         });
-    });
+    }, "leads.view");
 }
 
 module.exports = {

@@ -1,6 +1,8 @@
 "use strict";
 const pool = require("../config/postgres");
+const attachments = require("../services/directAttachmentService");
 const { authenticateSession } = require("../middleware/sessionMiddleware");
+const { hasPermission } = require("../middleware/permissionMiddleware");
 const validId = (v) =>
   typeof v === "string" &&
   /^[1-9][0-9]{0,18}$/.test(v) &&
@@ -15,7 +17,7 @@ function send(res, status, data) {
   });
   res.end(JSON.stringify(data));
 }
-async function body(req) {
+async function body(req, maxBytes=32768) {
   if (
     String(req.headers["content-type"] || "")
       .split(";")[0]
@@ -28,7 +30,7 @@ async function body(req) {
   for await (const chunk of req) {
     const b = Buffer.from(chunk);
     size += b.length;
-    if (size > 32768) throw fail(413, "Request too large");
+    if (size > maxBytes) throw fail(413, "Request too large");
     chunks.push(b);
   }
   try {
@@ -42,11 +44,12 @@ const fields = `c.id::text AS id,c.name,c.description,c.scope,c.owner_id::text A
  ELSE (SELECT COUNT(*) FROM communication.channel_members cm JOIN auth.users u ON u.id=cm.user_id WHERE cm.channel_id=c.id AND u.is_active AND u.is_verified) END)::int AS "memberCount"`;
 const access = `(c.scope='organization' OR EXISTS (SELECT 1 FROM communication.channel_members cm WHERE cm.channel_id=c.id AND cm.user_id=$1))`;
 const msgFields = `m.id::text AS id,m.sender_id::text AS "senderId",m.body AS text,m.created_at AS "createdAt",COALESCE(NULLIF(TRIM(CONCAT_WS(' ',u.first_name,u.last_name)),''),u.username) AS "senderName"`;
+const mediaFields=msgFields+`, CASE WHEN a.message_id IS NULL THEN NULL ELSE json_build_object('id',a.message_id::text,'name',a.file_name,'mime',a.mime_type,'size',a.size_bytes) END AS attachment`;
 function createChannelRoutes(db = pool, authenticate = authenticateSession) {
   return async function channelRoutes(req, res, path) {
     if (!/^\/communication\/channels(?:\/|$)/.test(path)) return false;
     const match =
-      /^\/communication\/channels\/([0-9]+)\/(messages|members|read|manage)$/.exec(
+      /^\/communication\/channels\/([0-9]+)\/(messages|members|read|manage|file|files(?:\/[0-9]+)?)$/.exec(
         path,
       );
     const list = path === "/communication/channels";
@@ -57,8 +60,8 @@ function createChannelRoutes(db = pool, authenticate = authenticateSession) {
         !(list && ["GET", "POST"].includes(req.method)) &&
         !(
           match &&
-          (req.method === "GET" ||
-            (["messages", "read", "manage"].includes(match[2]) &&
+          ((req.method === "GET" && (["messages","members"].includes(match[2]) || match[2].startsWith("files/"))) ||
+            (["messages", "read", "manage", "file"].includes(match[2]) &&
               req.method === "POST"))
         )
       ) {
@@ -67,6 +70,10 @@ function createChannelRoutes(db = pool, authenticate = authenticateSession) {
       const auth = await authenticate(req);
       if (!auth.success)
         throw fail(auth.statusCode || 401, "Authentication required");
+      if (!hasPermission(auth.user, "communication.view") ||
+          (req.method === "POST" && (list || ["messages","file"].includes(match?.[2])) && !hasPermission(auth.user, "communication.create"))) {
+        throw fail(403, "Permission denied");
+      }
       const me = String(auth.user.id);
       if (!validId(me)) throw fail(401, "Authentication required");
       const active = await db.query(
@@ -206,6 +213,30 @@ function createChannelRoutes(db = pool, authenticate = authenticateSession) {
       );
       if (!allowed.rowCount) throw fail(404, "Channel unavailable");
 
+      if(match[2].startsWith("files/")){
+        const messageId=match[2].split("/")[1];
+        if(!validId(messageId))throw fail(400,"Invalid file identifier");
+        const result=await db.query(`SELECT a.file_name,a.mime_type,a.size_bytes,a.file_data FROM communication.channel_attachments a
+          JOIN communication.channel_messages m ON m.id=a.message_id JOIN communication.channels c ON c.id=m.channel_id
+          WHERE m.channel_id=$2 AND m.id=$3 AND ${access}`,[me,id,messageId]);
+        if(!result.rowCount)throw fail(404,"File unavailable");
+        attachments.sendAttachment(req,res,result.rows[0]);return true;
+      }
+      if(match[2]==="file"){
+        const f=attachments.parseAttachment(await body(req,attachments.MAX_FILE_REQUEST));
+        if(!f.mime.startsWith("image/")&&!f.mime.startsWith("video/"))throw fail(400,"Only photo and video are supported");
+        await db.query(`WITH new_message AS (
+          INSERT INTO communication.channel_messages(channel_id,sender_id,body,client_id)
+          SELECT c.id,$1,$3,$4 FROM communication.channels c WHERE c.id=$2 AND ${access}
+          ON CONFLICT(channel_id,sender_id,client_id) DO NOTHING RETURNING id
+          ) INSERT INTO communication.channel_attachments(message_id,file_name,mime_type,size_bytes,file_data)
+          SELECT id,$5,$6,$7,$8 FROM new_message`,[me,id,f.text,f.clientId,f.name,f.mime,f.bytes.length,f.bytes]);
+        const result=await db.query(`SELECT ${mediaFields} FROM communication.channel_messages m JOIN auth.users u ON u.id=m.sender_id
+          JOIN communication.channels c ON c.id=m.channel_id JOIN communication.channel_attachments a ON a.message_id=m.id
+          WHERE m.channel_id=$2 AND m.sender_id=$1 AND m.client_id=$3 AND m.body=$4 AND a.file_name=$5 AND a.file_data=$6 AND ${access}`,[me,id,f.clientId,f.text,f.name,f.bytes]);
+        if(!result.rowCount)throw fail(409,"File not saved; please try again");
+        send(res,200,{success:true,data:result.rows[0]});return true;
+      }
       // ========================================
       // GROUP MANAGEMENT
       // ========================================
@@ -217,6 +248,8 @@ function createChannelRoutes(db = pool, authenticate = authenticateSession) {
 
         const input = await body(req);
         const action = input?.action;
+        if (action === "delete" && !hasPermission(auth.user, "communication.delete")) throw fail(403, "Permission denied");
+        if (["add", "remove"].includes(action) && !hasPermission(auth.user, "communication.edit")) throw fail(403, "Permission denied");
         const userId = String(input?.userId || "");
 
         if (!["add", "remove", "delete"].includes(action)) {
@@ -456,7 +489,7 @@ function createChannelRoutes(db = pool, authenticate = authenticateSession) {
       }
       if (req.method === "GET") {
         const result = await db.query(
-          `SELECT * FROM (SELECT ${msgFields} FROM communication.channel_messages m JOIN auth.users u ON u.id=m.sender_id WHERE m.channel_id=$1 ORDER BY m.id DESC LIMIT 100) t ORDER BY id::bigint`,
+          `SELECT * FROM (SELECT ${mediaFields} FROM communication.channel_messages m JOIN auth.users u ON u.id=m.sender_id LEFT JOIN communication.channel_attachments a ON a.message_id=m.id WHERE m.channel_id=$1 ORDER BY m.id DESC LIMIT 100) t ORDER BY id::bigint`,
           [id],
         );
         send(res, 200, { success: true, data: result.rows });

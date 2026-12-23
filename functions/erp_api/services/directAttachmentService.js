@@ -2,6 +2,7 @@
 const MAX_FILE_BYTES = 4 * 1024 * 1024;
 const MAX_FILE_REQUEST = 6 * 1024 * 1024;
 const imageTypes = { jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",gif:"image/gif",webp:"image/webp" };
+const videoTypes = {webm:"video/webm",mp4:"video/mp4"};
 const documentTypes = new Set(["pdf","doc","docx","xls","xlsx","ppt","pptx","txt","csv","zip","7z"]);
 const attachmentFields = `CASE WHEN a.message_id IS NULL THEN NULL ELSE json_build_object(
  'id',a.message_id::text,'name',a.file_name,'mime',a.mime_type,'size',a.size_bytes) END AS attachment`;
@@ -19,12 +20,13 @@ function parseAttachment(body) {
     const name = typeof body?.name === "string" ? body.name.normalize("NFC").trim() : "";
     if (!name || [...name].length>200 || /[\u0000-\u001f\u007f/\\]/.test(name)) invalid("Invalid file name");
     const ext = name.split(".").pop()?.toLowerCase();
-    if (!imageTypes[ext] && !documentTypes.has(ext)) invalid("Unsupported file type");
+    if (!imageTypes[ext] && !videoTypes[ext] && !documentTypes.has(ext)) invalid("Unsupported file type");
     const encoded = body?.base64;
     if (typeof encoded !== "string" || !encoded || encoded.length>Math.ceil(MAX_FILE_BYTES/3)*4 || !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded) || encoded.length%4!==0) invalid("Invalid file data or file exceeds 4 MB");
     const bytes=Buffer.from(encoded,"base64");
     if (!bytes.length || bytes.length>MAX_FILE_BYTES || bytes.toString("base64")!==encoded) invalid("Invalid file data or file exceeds 4 MB");
-    const mime=imageTypes[ext]||"application/octet-stream";
+    const mime=imageTypes[ext]||videoTypes[ext]||"application/octet-stream";
+    if (videoTypes[ext] && !(ext==="webm" ? bytes.subarray(0,4).equals(Buffer.from([0x1a,0x45,0xdf,0xa3])) : bytes.length>=12 && bytes.subarray(4,8).toString("ascii")==="ftyp")) invalid("Invalid video file");
     if (imageTypes[ext] && !detectImage(bytes,ext)) invalid("Invalid image file");
     const clientId=body?.clientId;
     if(typeof clientId!=="string" || !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(clientId)) invalid("Invalid message identifier");
@@ -61,17 +63,34 @@ async function loadAttachment(db,me,id) {
 }
 function sendAttachment(req,res,file) {
     const download=new URL(req.url,"http://localhost").searchParams.has("download");
-    const inline=!download&&Object.values(imageTypes).includes(file.mime_type);
+    const inline=!download&&[...Object.values(imageTypes),...Object.values(videoTypes)].includes(file.mime_type);
     const encoded=encodeURIComponent(file.file_name).replace(/['()*]/g,c=>"%"+c.charCodeAt(0).toString(16).toUpperCase());
-    res.writeHead(200,{
+    let data=file.file_data, status=200;
+    const headers={};
+    if(inline && Object.values(videoTypes).includes(file.mime_type)){
+        headers["Accept-Ranges"]="bytes";
+        const range=req.headers.range;
+        if(range){
+            const m=/^bytes=(\d*)-(\d*)$/.exec(range);
+            let start=m?.[1]?Number(m[1]):Math.max(0,data.length-Number(m?.[2]));
+            let end=m?.[1]&&m[2]?Math.min(Number(m[2]),data.length-1):data.length-1;
+            if(!m||(!m[1]&&!m[2])||!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<0||start>end||start>=data.length){
+                res.writeHead(416,{"Content-Range":"bytes */"+data.length});res.end();return;
+            }
+            headers["Content-Range"]="bytes "+start+"-"+end+"/"+data.length;
+            data=data.subarray(start,end+1);status=206;
+        }
+    }
+    res.writeHead(status,{
+        ...headers,
         "Content-Type":inline?file.mime_type:"application/octet-stream",
-        "Content-Length":file.size_bytes,
+        "Content-Length":data.length,
         "Content-Disposition":(inline?"inline":"attachment")+"; filename=\"download\"; filename*=UTF-8''"+encoded,
         "Cache-Control":"private, no-store",
         "X-Content-Type-Options":"nosniff",
         "Content-Security-Policy":"sandbox; default-src 'none'",
         "Cross-Origin-Resource-Policy":"same-origin"
     });
-    res.end(file.file_data);
+    res.end(data);
 }
 module.exports={MAX_FILE_BYTES,MAX_FILE_REQUEST,joinedMessageFields,parseAttachment,saveAttachment,loadAttachment,sendAttachment};

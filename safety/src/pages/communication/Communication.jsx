@@ -1,6 +1,10 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { CurrentUserAvatar } from "../../components/UserAvatar";
+import { useAuth } from "../../contexts/AuthContext";
+import { useChatTabs } from "./components/useChatTabs";
+import { useConversationPins, conversationPinKey } from "./components/useConversationPins";
+import ConversationPinMenu from "./components/ConversationPinMenu";
 
 import {
   MessageSquare,
@@ -38,7 +42,7 @@ import ChatSettings, {
 
 import "./Communication.css";
 import DirectMessages from "./components/DirectMessages";
-import {useChannels,ChannelList,CreateChannel,GroupConversation} from "./components/GroupChannels";
+import {useChannels,useChannelUnread,ChannelList,CreateChannel,GroupConversation} from "./components/GroupChannels";
 import {useChatUnread,UnreadBadge} from "../../contexts/ChatUnreadContext";
 
 const initialRooms = [
@@ -144,9 +148,20 @@ function saveStorage(key, value) {
 }
 
 export default function Communication() {
+  const { user } = useAuth();
+  return <ChatWorkspace key={String(user?.id || "signed-out")} accountId={user?.id} />;
+}
+
+function ChatWorkspace({accountId}) {
   const navigate = useNavigate();
   const location = useLocation();
-  const {total:unreadTotal}=useChatUnread();
+  const {total:unreadTotal,counts:dmUnread}=useChatUnread();
+  const {tabs:serverTabs, selected, open:openServerTab, close:closeServerTab, clearSelection, savedMode, rememberMode}=useChatTabs(accountId);
+  const groupUnread=useChannelUnread();
+  const {pins,toggle:toggleConversationPin}=useConversationPins(accountId);
+  const isPinned=(kind,id)=>pins.includes(conversationPinKey(kind,id));
+  const [directory,setDirectory]=useState([]);
+  const [pinnedKey,setPinnedKey]=useState(null);
   const bottomRef = useRef(null);
 
   const [settings, setSettings] = useState(() => ({
@@ -169,13 +184,15 @@ export default function Communication() {
   const [drafts, setDrafts] = useState({});
   const [jumpId, setJumpId] = useState(null);
   const composerRef = useRef(null);
-  const [activeMenu, setActiveMenu] = useState(() => ["dm","inbox"].some(key=>new URLSearchParams(location.search).has(key)) ? "users" : "chat");
+  const [activeMenu, setActiveMenu] = useState(() => ["dm","inbox"].some(key=>new URLSearchParams(location.search).has(key)) ? "users" : savedMode);
   useEffect(() => {
     if (["dm","inbox"].some(key=>new URLSearchParams(location.search).has(key))) {
       setActiveMenu("users");
       setShowDetails(false);
     }
   }, [location.key, location.search]);
+
+  useEffect(()=>{rememberMode(activeMenu);},[activeMenu,rememberMode]);
 
   const [search, setSearch] = useState("");
   const [globalSearch, setGlobalSearch] = useState("");
@@ -190,11 +207,36 @@ export default function Communication() {
 
   const [showDetails, setShowDetails] = useState(false);
   const [showCreateChannel,setShowCreateChannel]=useState(false);
-  const [selectedChannel,setSelectedChannel]=useState(null);
   const {groups,error:channelError,refresh:refreshChannels}=useChannels();
-  const groupMode=!!selectedChannel && ["chat","channels"].includes(activeMenu);
+  const selectedChannel=serverTabs.find(t=>t.kind==="group" && t.key===selected.group)?.room || null;
+  const pinnedTab=activeMenu==="pinned" ? serverTabs.find(t=>t.key===pinnedKey) : null;
+  const dmMode=activeMenu==="users" || pinnedTab?.kind==="dm";
+  const groupMode=(!!selectedChannel && ["chat","channels"].includes(activeMenu)) || pinnedTab?.kind==="group";
+  const activeServerKey=pinnedTab?.key || (dmMode ? selected.dm : groupMode ? selected.group : null);
+  const legacyMode=!dmMode && !groupMode && activeMenu!=="pinned";
+  const pinnedItems=pins.map(key=>{
+    const separator=key.indexOf(":");
+    const kind=key.slice(0,separator), id=key.slice(separator+1);
+    const room=(kind==="dm"?directory:groups).find(item=>String(item.id)===id);
+    return {key,kind,id,room};
+  }).filter(item=>item.room ? item.room.name.toLowerCase().includes(search.trim().toLowerCase()) : !search.trim());
+
+  function openPinned(kind,room){
+    openServerTab(kind,room);
+    setPinnedKey(conversationPinKey(kind,room.id));
+    setActiveMenu("pinned");
+    setShowDetails(false);setShowSidebar(false);setGlobalSearch("");
+  }
   function openChannel(group){
-    setSelectedChannel(group);setActiveMenu("channels");setShowDetails(false);setShowSidebar(false);setGlobalSearch("");
+    openServerTab("group",group);setActiveMenu("channels");setShowDetails(false);setShowSidebar(false);setGlobalSearch("");
+  }
+  const openDirect=useCallback(person=>{
+    openServerTab("dm",person);setActiveMenu("users");setShowDetails(false);setShowSidebar(false);setGlobalSearch("");
+  },[openServerTab]);
+  function closeConversation(tab){
+    closeServerTab(tab.key);
+    if(pinnedKey===tab.key) {setPinnedKey(null);setShowSidebar(true);}
+    if(tab.kind==="group" && activeServerKey===tab.key) setShowSidebar(true);
   }
   function createdChannel(group){setShowCreateChannel(false);openChannel(group);refreshChannels();}
   const [showEmoji, setShowEmoji] = useState(false);
@@ -340,7 +382,7 @@ export default function Communication() {
   function openRoom(room) {
     if (!room || room.archived) return;
 
-    setSelectedChannel(null);
+    clearSelection("group");
     setActiveMenu("chat");
     setActiveRoomId(room.id);
     setOpenTabs(previous => previous.includes(room.id) ? previous : [...previous, room.id]);
@@ -588,9 +630,9 @@ export default function Communication() {
 
   function renderRoom(room) {
     return (
+      <div className="sc-pin-row" key={room.id}>
       <button
         type="button"
-        key={room.id}
         className={`sc-room ${
           activeRoomId === room.id ? "sc-room-active" : ""
         }`}
@@ -622,6 +664,8 @@ export default function Communication() {
           />
         )}
       </button>
+      <ConversationPinMenu name={room.name} pinned={room.pinned} onToggle={()=>togglePin(room.id)}/>
+      </div>
     );
   }
 
@@ -917,21 +961,25 @@ export default function Communication() {
             "channels",
           ].includes(activeMenu) && (
             <>
-              {activeMenu !== "pinned" && <ChannelList groups={groups} error={channelError} search={search} selected={groupMode?selectedChannel.id:null} onSelect={openChannel} onCreate={createRoom}/>}
-              {activeMenu !== "channels" && (
+              <section className="sc-list-section sc-pinned-list">
+                <h4><Pin size={14}/> หมุดของฉัน</h4>
+                {pinnedItems.map(({key,kind,id,room})=><div className="sc-pin-row" key={key}>
+                  <button type="button" className={"sc-room "+(activeServerKey===key?"sc-room-active":"")}
+                    onClick={()=>room && openPinned(kind,room)} disabled={!room} title={room?.name || "ไม่พบการสนทนาในรายชื่อ"}>
+                    {kind==="dm"? <MessageCircle size={15}/> : room?.scope==="team" ? <Lock size={15}/> : <Hash size={15}/>}
+                    <span className="sc-pin-name">{room?.name || "การสนทนาไม่พร้อมใช้งาน"}</span>
+                    {room && <UnreadBadge count={(kind==="dm"?dmUnread:groupUnread)[id]}/>}
+                  </button>
+                  <ConversationPinMenu name={room?.name || "การสนทนา"} pinned onToggle={()=>toggleConversationPin(kind,id)}/>
+                </div>)}
+                {!pinnedItems.length && <p className="sc-small-note">{search.trim()?"ไม่พบหมุดที่ค้นหา":"ยังไม่มีหมุด — กด ⋮ ที่รายชื่อเพื่อปักหมุด"}</p>}
+              </section>
+              {activeMenu !== "pinned" && <ChannelList groups={groups} error={channelError} search={search} selected={groupMode?selectedChannel?.id:null} unread={groupUnread} onSelect={openChannel} onCreate={createRoom}
+                isPinned={isPinned} onTogglePin={toggleConversationPin}/>}
+              {activeMenu !== "channels" && pinnedRooms.length>0 && (
                 <section className="sc-list-section">
-                  <h4>
-                    <ChevronDown size={14} />
-                    หมุดของฉัน
-                  </h4>
-
+                  <h4><ChevronDown size={14}/> แชนแนลเดิมที่ปักหมุด</h4>
                   {pinnedRooms.map(renderRoom)}
-
-                  {pinnedRooms.length === 0 && (
-                    <p className="sc-small-note">
-                      ไม่มีห้องที่ปักหมุด
-                    </p>
-                  )}
                 </section>
               )}
 
@@ -1043,19 +1091,53 @@ export default function Communication() {
         ========================= */}
 
         <main className="sc-workspace">
-          {!groupMode && openTabs.length > 0 && <div className="sc-tabs" role="tablist" aria-label="Open conversations">
+          {(serverTabs.length > 0 || openTabs.length > 0) && <div className="sc-tabs" role="tablist" aria-label="Open conversations">
             {openTabs.map(id => {
               const room = availableRooms.find(r => r.id === id);
               if (!room) return null;
-              return <div className={"sc-tab " + (id === activeRoomId ? "sc-tab-active" : "")} key={id}>
-                <button role="tab" aria-selected={id === activeRoomId} onClick={() => openRoom(room)}>
+              return <div className={"sc-tab " + (legacyMode && id === activeRoomId ? "sc-tab-active" : "")} key={id}>
+                <button role="tab" aria-selected={legacyMode && id === activeRoomId} onClick={() => openRoom(room)}>
                   <Hash size={14}/><span>{room.name}</span>
                 </button>
                 <button title="Close tab" aria-label={"Close " + room.name} onClick={() => closeTab(id)}><X size={14}/></button>
               </div>;
             })}
+            {serverTabs.map(tab=>{
+              const room=tab.kind==="group" ? groups.find(g=>String(g.id)===String(tab.room.id)) || tab.room : tab.room;
+              const count=(tab.kind==="dm" ? dmUnread : groupUnread)[String(room.id)] || 0;
+              const active=tab.key===activeServerKey;
+              return <div className={"sc-tab "+(active ? "sc-tab-active" : "")} key={tab.key}>
+                <button type="button" role="tab" aria-selected={active} title={room.name}
+                  onClick={()=>activeMenu==="pinned" ? openPinned(tab.kind,room) : tab.kind==="dm" ? openDirect(room) : openChannel(room)}>
+                  {tab.kind==="dm" ? <MessageCircle size={14}/> : room.scope==="team" ? <Lock size={14}/> : <Hash size={14}/>}
+                  <span className="sc-tab-title">{room.name}</span><UnreadBadge count={count}/>
+                </button>
+                <button type="button" title="ปิดแท็บ" aria-label={"ปิด "+room.name} onClick={()=>closeConversation(tab)}><X size={14}/></button>
+              </div>;
+            })}
+            <button className="sc-new-chat-tab" type="button" title="เปิดแชทใหม่" aria-label="เปิดแชทใหม่"
+              onClick={()=>{clearSelection("dm");setActiveMenu("users");setShowDetails(false);}}><Plus size={17}/></button>
           </div>}
-          {activeMenu === "users" ? <DirectMessages /> : groupMode ? <GroupConversation key={selectedChannel.id} group={groups.find(g=>g.id===selectedChannel.id)||selectedChannel} onBack={()=>{setSelectedChannel(null);setShowSidebar(true);}}/> : !activeRoom ? (
+          <div className="sc-chat-tab-panel" hidden={!dmMode}>
+            <DirectMessages active={dmMode} tabs={serverTabs.filter(t=>t.kind==="dm")}
+              selectedKey={pinnedTab?.kind==="dm"?pinnedTab.key:selected.dm} onSelect={openDirect}
+              onBack={()=>{if(activeMenu==="pinned"){setPinnedKey(null);setShowSidebar(true);}else{clearSelection("dm");}}}
+              showDirectory={activeMenu==="users"}
+              loadDirectory={activeMenu==="users" || activeMenu==="pinned" || ((activeMenu==="chat" || activeMenu==="channels") && pins.some(key=>key.startsWith("dm:")))}
+              onContactsChange={setDirectory} isPinned={isPinned} onTogglePin={toggleConversationPin}/>
+          </div>
+          {serverTabs.filter(t=>t.kind==="group").map(tab=><div className="sc-chat-tab-panel" hidden={tab.key!==activeServerKey} key={tab.key}>
+            <GroupConversation active={tab.key===activeServerKey}
+              group={groups.find(g=>String(g.id)===String(tab.room.id))||tab.room}
+              onBack={()=>closeConversation(tab)}/>
+          </div>)}
+          {dmMode || groupMode ? null : activeMenu==="pinned" ? (
+            <div className="sc-welcome">
+              <Pin size={48} strokeWidth={1.5}/>
+              <h1>หมุดของฉัน</h1>
+              <span>เลือกการสนทนาที่ปักหมุดจากรายการด้านซ้าย</span>
+            </div>
+          ) : !activeRoom ? (
             <div className="sc-welcome">
               <MessageSquare
                 size={65}
@@ -1377,7 +1459,7 @@ export default function Communication() {
             ROOM DETAILS
         ========================= */}
 
-        {!groupMode && activeMenu !== "users" && showDetails && activeRoom && (
+        {legacyMode && showDetails && activeRoom && (
           <aside className="sc-details">
             <div className="sc-detail-header">
               <strong>Room Details</strong>

@@ -22,6 +22,9 @@ import {
 
 import "./AdminConsole.css";
 import UsersPage from "./users/Users";
+import Applications from "./applications/Applications";
+import RolesPage from "./roles/Roles";
+import PermissionsPage from "./permissions/Permissions";
 
 const menus = [
   { id: "overview", name: "Overview", icon: LayoutDashboard },
@@ -161,12 +164,10 @@ export default function AdminConsole() {
   const [search, setSearch] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
-  const currentPage = menus.find(
-    (menu) => menu.id === activePage
-  );
+  const currentPage = menus.find((menu) => menu.id === activePage);
 
   const filteredMenus = menus.filter((menu) =>
-    menu.name.toLowerCase().includes(search.toLowerCase())
+    menu.name.toLowerCase().includes(search.toLowerCase()),
   );
 
   function openPage(id) {
@@ -177,12 +178,7 @@ export default function AdminConsole() {
 
   return (
     <div className="ac-app">
-
-      <aside
-        className={`ac-sidebar ${
-          sidebarOpen ? "ac-sidebar-open" : ""
-        }`}
-      >
+      <aside className={`ac-sidebar ${sidebarOpen ? "ac-sidebar-open" : ""}`}>
         <div className="ac-brand">
           <div className="ac-brand-icon">
             <ShieldCheck size={25} />
@@ -218,9 +214,7 @@ export default function AdminConsole() {
       </aside>
 
       <div className="ac-workspace">
-
         <header className="ac-topbar">
-
           <button
             className="ac-mobile-menu"
             onClick={() => setSidebarOpen(!sidebarOpen)}
@@ -229,9 +223,7 @@ export default function AdminConsole() {
             {sidebarOpen ? <X /> : <Menu />}
           </button>
 
-          <div className="ac-topbar-title">
-            Admin Console
-          </div>
+          <div className="ac-topbar-title">Admin Console</div>
 
           <div className="ac-search">
             <Search size={18} />
@@ -239,19 +231,14 @@ export default function AdminConsole() {
             <input
               placeholder="Search settings..."
               value={search}
-              onChange={(event) =>
-                setSearch(event.target.value)
-              }
+              onChange={(event) => setSearch(event.target.value)}
             />
           </div>
 
           <div className="ac-top-actions">
-
             <button
               title="Notifications"
-              onClick={() =>
-                alert("ยังไม่ได้เชื่อมระบบแจ้งเตือน")
-              }
+              onClick={() => alert("ยังไม่ได้เชื่อมระบบแจ้งเตือน")}
             >
               <Bell size={20} />
             </button>
@@ -264,44 +251,35 @@ export default function AdminConsole() {
                 <small>Development Preview</small>
               </div>
             </div>
-
           </div>
         </header>
 
         <main className="ac-content">
-
           <div className="ac-dev-banner">
-            Development Preview — ระบบยังไม่ได้ตรวจสอบ
-            Authentication และสิทธิ์ Admin จริง
+            Development Preview — ระบบยังไม่ได้ตรวจสอบ Authentication และสิทธิ์
+            Admin จริง
           </div>
 
           {activePage === "overview" ? (
+            <Overview onNavigate={openPage} />
+          ) : activePage === "users" ? (
+            <UsersPage />
+          ) : activePage === "applications" ? (
+            <Applications />
+          ) : (
+            <>
+              <div className="ac-page-heading">
+                <h1>{currentPage?.name}</h1>
+                <p>Safety ERP Administration</p>
+              </div>
 
-  <Overview onNavigate={openPage} />
+              <div className="ac-panel ac-empty">
+                <h3>{currentPage?.name} Management</h3>
 
-) : activePage === "users" ? (
-
-  <UsersPage />
-
-) : (
-
-  <>
-    <div className="ac-page-heading">
-      <h1>{currentPage?.name}</h1>
-      <p>Safety ERP Administration</p>
-    </div>
-
-    <div className="ac-panel ac-empty">
-      <h3>{currentPage?.name} Management</h3>
-
-      <p>
-        หน้านี้อยู่ระหว่างเตรียมเชื่อมต่อ Backend API
-      </p>
-    </div>
-  </>
-
-)}
-
+                <p>หน้านี้อยู่ระหว่างเตรียมเชื่อมต่อ Backend API</p>
+              </div>
+            </>
+          )}
         </main>
       </div>
     </div>

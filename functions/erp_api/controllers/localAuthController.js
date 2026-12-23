@@ -172,76 +172,141 @@ async function loginChallenge(req, res) {
 }
 
 async function login(req, res) {
-  if (!validOrigin(req)) {
-    return sendJSON(res, 403, {
-      success: false,
-      message: "Origin not allowed",
-    });
-  }
 
-  try {
-    const body = await readBody(req);
-
-    if (!body || typeof body !== "object" || Array.isArray(body)) {
-      throw new Error("INVALID_BODY");
+    if (!validOrigin(req)) {
+        return sendJSON(res, 403, {
+            success: false,
+            message: "Origin not allowed"
+        });
     }
 
-    const decryptedPassword = passwordTransport.decryptPassword(
-    body,
-    req.headers.origin
-);
+    try {
 
-const result = await authService.login(
-    body.identifier,
-    decryptedPassword,
-    getMetadata(req)
-);
+        const body = await readBody(req);
 
-    if (!result.success) {
-      return sendJSON(res, result.statusCode, {
-        success: false,
-        message: result.message,
-      });
+        if (
+            !body ||
+            typeof body !== "object" ||
+            Array.isArray(body)
+        ) {
+            throw new Error("INVALID_BODY");
+        }
+
+        // =====================================
+        // DECRYPT CURRENT PASSWORD
+        // =====================================
+
+        const decryptedPassword =
+            passwordTransport.decryptPassword(
+                body,
+                req.headers.origin
+            );
+
+        // =====================================
+        // DECRYPT NEW PASSWORD (FIRST LOGIN)
+        // =====================================
+
+        let newPassword;
+
+        if (body.newPasswordEnvelope !== undefined) {
+
+            const envelope = body.newPasswordEnvelope;
+
+            if (
+                !envelope ||
+                typeof envelope !== "object" ||
+                Array.isArray(envelope) ||
+                envelope.identifier !== body.identifier
+            ) {
+                throw new Error(
+                    "INVALID_LOGIN_ENVELOPE"
+                );
+            }
+
+            newPassword =
+                passwordTransport.decryptPassword(
+                    envelope,
+                    req.headers.origin
+                );
+        }
+
+        // =====================================
+        // AUTHENTICATE USER
+        // =====================================
+
+        const result = await authService.login(
+            body.identifier,
+            decryptedPassword,
+            getMetadata(req),
+            newPassword
+        );
+
+        // =====================================
+        // LOGIN FAILED / PASSWORD CHANGE REQUIRED
+        // =====================================
+
+        if (!result.success) {
+
+            return sendJSON(
+                res,
+                result.statusCode,
+                {
+                    success: false,
+                    code: result.code,
+                    message: result.message,
+                    mustChangePassword:
+                        result.mustChangePassword === true
+                }
+            );
+        }
+
+        // =====================================
+        // LOGIN SUCCESS / CREATE COOKIE
+        // =====================================
+
+        return sendJSON(
+            res,
+            200,
+            {
+                success: true,
+                message: "Login successful",
+                data: {
+                    user: result.user,
+                    expiresAt: result.expiresAt
+                }
+            },
+            {
+                "Set-Cookie": createCookie(
+                    result.token,
+                    result.expiresAt
+                )
+            }
+        );
+
+    } catch (error) {
+
+        if (
+            error.message === "INVALID_BODY" ||
+            error.message === "BODY_TOO_LARGE" ||
+            error.message === "INVALID_LOGIN_ENVELOPE"
+        ) {
+
+            return sendJSON(res, 400, {
+                success: false,
+                message: "Invalid or expired login request"
+            });
+        }
+
+        console.error(
+            "Login Error:",
+            error.code || error.name
+        );
+
+        return sendJSON(res, 500, {
+            success: false,
+            message: "Unable to sign in"
+        });
     }
-
-    return sendJSON(
-      res,
-      200,
-      {
-        success: true,
-        message: "Login successful",
-        data: {
-          user: result.user,
-          expiresAt: result.expiresAt,
-        },
-      },
-      {
-        "Set-Cookie": createCookie(result.token, result.expiresAt),
-      },
-    );
-  } catch (error) {
-    if (
-    error.message === "INVALID_BODY" ||
-    error.message === "BODY_TOO_LARGE" ||
-    error.message === "INVALID_LOGIN_ENVELOPE"
-) {
-      return sendJSON(res, 400, {
-        success: false,
-        message: "Invalid or expired login request",
-    });
-    }
-
-    console.error(
-      "Login Error:",
-      error.code || error.name,
-      error.code === "42P01" ? error.message : "",
-    );
-
-    return sendJSON(res, 500, {
-      success: false,
-      message: "Unable to sign in",
-    });
-  }
 }
 
 // =========================================
@@ -308,23 +373,31 @@ async function me(req, res) {
 // =========================================
 
 async function permissions(req, res) {
-  const auth = await authenticateSession(req);
 
-  if (!auth.success) {
-    return sendJSON(res, auth.statusCode, {
-      success: false,
-      message: auth.message,
+    const auth = await authenticateSession(req);
+
+    if (!auth.success) {
+
+        return sendJSON(res, auth.statusCode, {
+            success: false,
+            message: auth.message
+        });
+    }
+
+    return sendJSON(res, 200, {
+        success: true,
+        data: {
+
+            roles: auth.user.roles,
+
+            isSuperAdmin: auth.user.isSuperAdmin,
+
+            permissions: auth.user.permissions,
+
+            applications:
+                auth.user.applications || []
+        }
     });
-  }
-
-  return sendJSON(res, 200, {
-    success: true,
-    data: {
-      roles: auth.user.roles,
-      isSuperAdmin: auth.user.isSuperAdmin,
-      permissions: auth.user.permissions,
-    },
-  });
 }
 
 module.exports = {

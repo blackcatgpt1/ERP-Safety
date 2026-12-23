@@ -15,7 +15,9 @@ import {
 import { API_BASE } from "../../../config/api";
 import { useAuth } from "../../../contexts/AuthContext";
 import "./GroupChannels.css";
+import ConversationPinMenu from "./ConversationPinMenu";
 import UserAvatar from "../../../components/UserAvatar";
+import ChatCapture, {CaptureButtons,captureBase64} from "./ChatCapture";
 
 async function request(path, options = {}) {
   const res = await fetch(API_BASE + "/communication" + path, {
@@ -64,55 +66,39 @@ export function useChannels() {
   }, [user?.id, revision]);
   return { groups, error, refresh: () => setRevision((n) => n + 1) };
 }
-export function ChannelList({
-  groups,
-  error,
-  search,
-  selected,
-  onSelect,
-  onCreate,
-}) {
+export function useChannelUnread() {
   const { user } = useAuth();
   const [unread, setUnread] = useState({});
-
   useEffect(() => {
     setUnread({});
-
     if (!user?.id) return;
-
-    let alive = true;
-    let timer;
-
+    let alive = true, timer, running = false, queued = false;
     async function loadUnread() {
+      if (!alive) return;
+      if (running) { queued = true; return; }
+      running = true;
+      clearTimeout(timer);
       try {
         const data = await request("/channels/unread");
-
-        if (!alive) return;
-
-        const counts = Object.fromEntries(
-          data.map((item) => [String(item.channelId), Number(item.count) || 0]),
-        );
-
-        setUnread(counts);
-
-        console.log("Group unread:", counts);
-      } catch (e) {
-        console.error("Group unread error:", e.message);
+        if (alive) setUnread(Object.fromEntries(data.map(item=>[String(item.channelId),Number(item.count)||0])));
+      } catch (error) {
+        if (alive) console.error("Group unread error:",error.message);
       } finally {
+        running=false;
         if (alive) {
-          timer = setTimeout(loadUnread, 4000);
+          if (queued) { queued=false; loadUnread(); }
+          else timer=setTimeout(loadUnread,4000);
         }
       }
     }
-
+    window.addEventListener("group-unread-refresh",loadUnread);
     loadUnread();
+    return ()=>{alive=false;clearTimeout(timer);window.removeEventListener("group-unread-refresh",loadUnread);};
+  },[user?.id]);
+  return unread;
+}
 
-    return () => {
-      alive = false;
-      clearTimeout(timer);
-    };
-  }, [user?.id]);
-
+export function ChannelList({groups,error,search,selected,onSelect,onCreate,unread={},isPinned=()=>false,onTogglePin}) {
   const rows = groups.filter((g) =>
     g.name.toLowerCase().includes(search.toLowerCase()),
   );
@@ -135,9 +121,9 @@ export function ChannelList({
         const count = unread[String(g.id)] || 0;
 
         return (
+          <div className="sc-pin-row" key={g.id}>
           <button
             type="button"
-            key={g.id}
             className={[
               "sc-room",
               String(selected) === String(g.id) ? "sc-room-active" : "",
@@ -156,6 +142,8 @@ export function ChannelList({
               </span>
             )}
           </button>
+          <ConversationPinMenu name={g.name} pinned={isPinned("group",g.id)} onToggle={()=>onTogglePin("group",g.id)}/>
+          </div>
         );
       })}
     </section>
@@ -432,7 +420,7 @@ function merge(old, incoming) {
     )
     .slice(-100);
 }
-export function GroupConversation({ group, onBack }) {
+export function GroupConversation({ group, onBack, active: tabActive = true }) {
   const { user } = useAuth();
   const me = String(user?.id || "");
   const [items, setItems] = useState([]),
@@ -451,6 +439,11 @@ export function GroupConversation({ group, onBack }) {
     pending = useRef(null),
     busy = useRef(false);
   const path = "/channels/" + group.id;
+  const [captureMode,setCaptureMode]=useState(null);
+  const [media,setMedia]=useState(null);
+  const [mediaPreview,setMediaPreview]=useState("");
+  useEffect(()=>{if(!tabActive)setCaptureMode(null);},[tabActive]);
+  useEffect(()=>{if(!media){setMediaPreview("");return;}const url=URL.createObjectURL(media);setMediaPreview(url);return ()=>URL.revokeObjectURL(url);},[media]);
 
   const [memberCount, setMemberCount] = useState(group.memberCount);
 
@@ -463,12 +456,12 @@ export function GroupConversation({ group, onBack }) {
   const latestMessageId = items.at(-1)?.id;
 
   useEffect(() => {
-    if (!latestMessageId || !me) return;
+    if (!tabActive || !latestMessageId || !me) return;
 
     let active = true;
 
     async function markAsRead() {
-      if (!active) return;
+      if (!active || !feed.current || feed.current.closest("[hidden]")) return;
       if (document.visibilityState !== "visible") return;
       if (!document.hasFocus()) return;
 
@@ -505,8 +498,9 @@ export function GroupConversation({ group, onBack }) {
       window.removeEventListener("focus", markAsRead);
       document.removeEventListener("visibilitychange", markAsRead);
     };
-  }, [path, group.id, me, latestMessageId]);
+  }, [path, group.id, me, latestMessageId,tabActive]);
   useEffect(() => {
+    if (!tabActive) return;
     let alive = true,
       timer;
     async function load() {
@@ -530,12 +524,12 @@ export function GroupConversation({ group, onBack }) {
       alive = false;
       clearTimeout(timer);
     };
-  }, [path, revision]);
+  }, [path, revision,tabActive]);
   useEffect(() => {
-    if (stick.current) bottom.current?.scrollIntoView({ block: "nearest" });
-  }, [items.at(-1)?.id]);
+    if (tabActive && stick.current) bottom.current?.scrollIntoView({ block: "nearest" });
+  }, [items.at(-1)?.id,tabActive]);
   useEffect(() => {
-    if (!showMembers) return;
+    if (!tabActive || !showMembers) return;
     let alive = true;
     setMemberError("");
     request(path + "/members")
@@ -548,24 +542,27 @@ export function GroupConversation({ group, onBack }) {
     return () => {
       alive = false;
     };
-  }, [path, showMembers]);
+  }, [path, showMembers,tabActive]);
   async function submit(e) {
     e.preventDefault();
     const text = draft.trim();
-    if (!text || busy.current) return;
+    if ((!text && !media) || busy.current) return;
     busy.current = true;
     setSending(true);
     setSendError("");
-    if (pending.current?.text !== text)
-      pending.current = { text, clientId: crypto.randomUUID() };
+    if (!pending.current || pending.current.text !== text || pending.current.media !== media)
+      pending.current = { text, media, clientId: crypto.randomUUID() };
     try {
-      const msg = await request(path + "/messages", {
+      const {clientId}=pending.current;
+      const payload=media?{text,clientId,name:media.name,base64:await captureBase64(media)}:{text,clientId};
+      const msg = await request(path + (media?"/file":"/messages"), {
         method: "POST",
-        body: JSON.stringify(pending.current),
+        body: JSON.stringify(payload),
       });
       stick.current = true;
       setItems((old) => merge(old, [msg]));
       setDraft((v) => (v.trim() === text ? "" : v));
+      setMedia(null);
       pending.current = null;
     } catch (e) {
       setSendError(e.message);
@@ -652,14 +649,19 @@ export function GroupConversation({ group, onBack }) {
                       })}
                     </small>
                   </div>
-                  <p>{m.text}</p>
+                  {(!m.attachment || m.text !== "[File] "+m.attachment.name) && <p>{m.text}</p>}
+                  {m.attachment && <div className="gc-media-attachment">
+                    {m.attachment.mime.startsWith("image/") && <img src={API_BASE+"/communication"+path+"/files/"+m.attachment.id} alt={m.attachment.name} loading="lazy"/>}
+                    {m.attachment.mime.startsWith("video/") && <video className="chat-media-video" src={API_BASE+"/communication"+path+"/files/"+m.attachment.id} controls playsInline preload="metadata"/>}
+                    <a href={API_BASE+"/communication"+path+"/files/"+m.attachment.id+"?download=1"} download={m.attachment.name}>{m.attachment.name}</a>
+                  </div>}
                 </div>
               </article>
             );
           })}
           <div ref={bottom} />
         </div>
-        {showMembers && (
+        {tabActive && showMembers && (
           <GroupMemberManager
             key={group.id}
             group={group}
@@ -674,6 +676,9 @@ export function GroupConversation({ group, onBack }) {
         )}
       </div>
       <form className="gc-composer" onSubmit={submit}>
+        {tabActive && captureMode && <ChatCapture mode={captureMode} onClose={()=>setCaptureMode(null)} onSelect={value=>{setMedia(value);setCaptureMode(null);setSendError("");}}/>}
+        {media && <div className="gc-media-pending">{media.type.startsWith("video/")?<video className="chat-media-video" src={mediaPreview} controls playsInline/>:<img src={mediaPreview} alt="Attachment preview" width="70"/>}<span>{media.name}</span><button type="button" disabled={sending} onClick={()=>setMedia(null)} aria-label="Remove attachment"><X size={18}/></button></div>}
+        <div className="gc-media-tools"><CaptureButtons disabled={sending} onOpen={setCaptureMode}/></div>
         {sendError && (
           <p role="alert" className="gc-error">
             {sendError}
@@ -702,7 +707,7 @@ export function GroupConversation({ group, onBack }) {
             type="submit"
             className="gc-primary"
             title="ส่งข้อความ"
-            disabled={!draft.trim() || sending}
+            disabled={(!draft.trim() && !media) || sending}
           >
             <Send size={20} />
           </button>

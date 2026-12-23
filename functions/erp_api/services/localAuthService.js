@@ -3,14 +3,15 @@
 const pool = require("../config/postgres");
 
 const {
-    verifyPassword,
-    hashPassword
+  verifyPassword,
+  hashPassword,
+  validatePassword,
 } = require("../utils/password");
 
 const {
-    generateSessionToken,
-    hashSessionToken,
-    getSessionExpiry
+  generateSessionToken,
+  hashSessionToken,
+  getSessionExpiry,
 } = require("../utils/session");
 
 const MAX_FAILED_ATTEMPTS = 5;
@@ -21,13 +22,13 @@ const LOCK_DURATION_MINUTES = 15;
 let dummyHashPromise;
 
 function getDummyHash() {
-    if (!dummyHashPromise) {
-        dummyHashPromise = hashPassword(
-            require("crypto").randomBytes(32).toString("hex")
-        );
-    }
+  if (!dummyHashPromise) {
+    dummyHashPromise = hashPassword(
+      require("crypto").randomBytes(32).toString("hex"),
+    );
+  }
 
-    return dummyHashPromise;
+  return dummyHashPromise;
 }
 
 // =========================================
@@ -35,8 +36,12 @@ function getDummyHash() {
 // =========================================
 
 async function getUserAccess(userId, db = pool) {
+  // =====================================
+  // GLOBAL ROLES
+  // =====================================
 
-    const rolesResult = await db.query(`
+  const rolesResult = await db.query(
+    `
         SELECT DISTINCT
             r.role_code,
             r.role_name
@@ -45,15 +50,20 @@ async function getUserAccess(userId, db = pool) {
             ON r.id = ur.role_id
         WHERE ur.user_id = $1
           AND r.is_active = TRUE
-    `, [userId]);
+    `,
+    [userId],
+  );
 
-    const roles = rolesResult.rows;
+  const roles = rolesResult.rows;
 
-    const isSuperAdmin = roles.some(
-        role => role.role_code === "super_admin"
-    );
+  const isSuperAdmin = roles.some((role) => role.role_code === "super_admin");
 
-    const permissionsResult = await db.query(`
+  // =====================================
+  // GLOBAL PERMISSIONS
+  // =====================================
+
+  const permissionsResult = await db.query(
+    `
         SELECT DISTINCT
             p.permission_code
         FROM auth.user_roles ur
@@ -72,17 +82,109 @@ async function getUserAccess(userId, db = pool) {
           AND p.is_active = TRUE
 
         ORDER BY p.permission_code
-    `, [userId]);
+    `,
+    [userId],
+  );
 
-    return {
-        roles,
-        isSuperAdmin,
-        permissions: isSuperAdmin
-            ? ["*"]
-            : permissionsResult.rows.map(
-                item => item.permission_code
-            )
-    };
+  // =====================================
+  // USER APPLICATION ACCESS
+  // =====================================
+
+  
+const applicationsResult = isSuperAdmin
+    ? await db.query(
+        `
+        SELECT
+            a.id,
+            a.app_code,
+            a.app_name,
+            a.description,
+            a.route_path,
+            a.permission_modules,
+
+            NULL::bigint AS role_id,
+            'super_admin'::varchar AS role_code,
+            'Super Admin'::varchar AS role_name,
+
+            ARRAY(
+                SELECT DISTINCT p.permission_code
+                FROM auth.permissions p
+                WHERE p.is_active = TRUE
+                  AND p.module_code = ANY(a.permission_modules)
+                ORDER BY p.permission_code
+            ) AS permissions
+
+        FROM auth.applications a
+        WHERE a.is_active = TRUE
+        ORDER BY a.id
+        `
+    )
+    : await db.query(
+        `
+        SELECT
+            a.id,
+            a.app_code,
+            a.app_name,
+            a.description,
+            a.route_path,
+            a.permission_modules,
+
+            r.id AS role_id,
+            r.role_code,
+            r.role_name,
+
+            ARRAY(
+                SELECT DISTINCT p.permission_code
+                FROM auth.permissions p
+                WHERE p.is_active = TRUE
+                  AND p.module_code = ANY(a.permission_modules)
+                  AND (
+                      p.permission_code = a.app_code || '.view'
+                      OR EXISTS (
+                          SELECT 1
+                          FROM auth.role_permissions rp
+                          WHERE rp.role_id = r.id
+                            AND rp.permission_id = p.id
+                      )
+                  )
+                ORDER BY p.permission_code
+            ) AS permissions
+
+        FROM auth.user_application_access ua
+
+        JOIN auth.applications a
+            ON a.id = ua.application_id
+
+        JOIN auth.roles r
+            ON r.id = ua.role_id
+
+        WHERE ua.user_id = $1
+          AND ua.is_active = TRUE
+          AND a.is_active = TRUE
+          AND r.is_active = TRUE
+          AND r.role_code <> 'super_admin'
+
+        ORDER BY a.id
+        `,
+        [userId]
+    );
+
+
+  // =====================================
+  // RETURN USER ACCESS
+  // =====================================
+
+  return {
+    roles,
+
+    isSuperAdmin,
+
+    permissions: isSuperAdmin
+      ? ["*"]
+      : permissionsResult.rows.map((item) => item.permission_code),
+
+    applications: applicationsResult.rows,
+  };
 }
 
 // =========================================
@@ -90,15 +192,15 @@ async function getUserAccess(userId, db = pool) {
 // =========================================
 
 async function logLogin(
-    db,
-    userId,
-    identifier,
-    success,
-    reason,
-    metadata = {}
+  db,
+  userId,
+  identifier,
+  success,
+  reason,
+  metadata = {},
 ) {
-
-    await db.query(`
+  await db.query(
+    `
         INSERT INTO auth.login_history (
             user_id,
             login_identifier,
@@ -108,46 +210,52 @@ async function logLogin(
             failure_reason
         )
         VALUES ($1, $2, $3, $4, $5, $6)
-    `, [
-        userId,
-        identifier,
-        metadata.ip || null,
-        metadata.userAgent || null,
-        success,
-        reason
-    ]);
+    `,
+    [
+      userId,
+      identifier,
+      metadata.ip || null,
+      metadata.userAgent || null,
+      success,
+      reason,
+    ],
+  );
 }
 
 // =========================================
 // LOGIN
 // =========================================
 
-async function login(identifier, password, metadata = {}) {
+async function login(
+  identifier,
+  password,
+  metadata = {},
+  newPassword = undefined,
+) {
+  if (
+    typeof identifier !== "string" ||
+    typeof password !== "string" ||
+    !identifier.trim() ||
+    !password ||
+    identifier.length > 254 ||
+    Buffer.byteLength(password, "utf8") > 256
+  ) {
+    return {
+      success: false,
+      statusCode: 400,
+      message: "Invalid login information",
+    };
+  }
 
-    if (
-        typeof identifier !== "string" ||
-        typeof password !== "string" ||
-        !identifier.trim() ||
-        !password ||
-        identifier.length > 254 ||
-        Buffer.byteLength(password, "utf8") > 256
-    ) {
-        return {
-            success: false,
-            statusCode: 400,
-            message: "Invalid login information"
-        };
-    }
+  identifier = identifier.trim().toLowerCase();
 
-    identifier = identifier.trim().toLowerCase();
+  const client = await pool.connect();
 
-    const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
 
-    try {
-
-        await client.query("BEGIN");
-
-        const result = await client.query(`
+    const result = await client.query(
+      `
             SELECT
                 id,
                 staff_id,
@@ -169,98 +277,82 @@ async function login(identifier, password, metadata = {}) {
                OR username = $1
 
             FOR UPDATE
-        `, [identifier]);
+        `,
+      [identifier],
+    );
 
-        const user = result.rows.length === 1
-            ? result.rows[0]
-            : null;
+    const user = result.rows.length === 1 ? result.rows[0] : null;
 
-        const invalidLogin = {
-            success: false,
-            statusCode: 401,
-            message: "Invalid email, username or password"
-        };
+    const invalidLogin = {
+      success: false,
+      statusCode: 401,
+      message: "Invalid email, username or password",
+    };
 
-        if (!user) {
+    if (!user) {
+      await verifyPassword(await getDummyHash(), password);
 
-            await verifyPassword(
-                await getDummyHash(),
-                password
-            );
+      await logLogin(
+        client,
+        null,
+        identifier,
+        false,
+        "USER_NOT_FOUND",
+        metadata,
+      );
 
-            await logLogin(
-                client,
-                null,
-                identifier,
-                false,
-                "USER_NOT_FOUND",
-                metadata
-            );
+      await client.query("COMMIT");
 
-            await client.query("COMMIT");
+      return invalidLogin;
+    }
 
-            return invalidLogin;
-        }
+    const passwordValid = await verifyPassword(user.password_hash, password);
 
-        const passwordValid = await verifyPassword(
-            user.password_hash,
-            password
-        );
+    if (user.locked_until && new Date(user.locked_until) > new Date()) {
+      await logLogin(
+        client,
+        user.id,
+        identifier,
+        false,
+        "ACCOUNT_LOCKED",
+        metadata,
+      );
 
-        if (
-            user.locked_until &&
-            new Date(user.locked_until) > new Date()
-        ) {
+      await client.query("COMMIT");
 
-            await logLogin(
-                client,
-                user.id,
-                identifier,
-                false,
-                "ACCOUNT_LOCKED",
-                metadata
-            );
+      return invalidLogin;
+    }
 
-            await client.query("COMMIT");
+    if (!user.is_active || !user.is_verified) {
+      await logLogin(
+        client,
+        user.id,
+        identifier,
+        false,
+        "ACCOUNT_UNAVAILABLE",
+        metadata,
+      );
 
-            return invalidLogin;
-        }
+      await client.query("COMMIT");
 
-        if (!user.is_active || !user.is_verified) {
+      return invalidLogin;
+    }
 
-            await logLogin(
-                client,
-                user.id,
-                identifier,
-                false,
-                "ACCOUNT_UNAVAILABLE",
-                metadata
-            );
+    if (!passwordValid) {
+      const previousAttempts =
+        user.locked_until && new Date(user.locked_until) <= new Date()
+          ? 0
+          : Number(user.failed_login_attempts);
 
-            await client.query("COMMIT");
+      const attempts = previousAttempts + 1;
 
-            return invalidLogin;
-        }
+      const lockedUntil =
+        attempts >= MAX_FAILED_ATTEMPTS
+          ? new Date(Date.now() + LOCK_DURATION_MINUTES * 60000)
+          : null;
 
-        if (!passwordValid) {
-
-            const previousAttempts =
-                user.locked_until &&
-                new Date(user.locked_until) <= new Date()
-                    ? 0
-                    : Number(user.failed_login_attempts);
-
-            const attempts = previousAttempts + 1;
-
-            const lockedUntil =
-                attempts >= MAX_FAILED_ATTEMPTS
-                    ? new Date(
-                        Date.now() +
-                        LOCK_DURATION_MINUTES * 60000
-                    )
-                    : null;
-
-            await client.query(`
+      await client.query(
+        `
                 UPDATE auth.users
 
                 SET
@@ -269,47 +361,142 @@ async function login(identifier, password, metadata = {}) {
                     updated_at = NOW()
 
                 WHERE id = $3
-            `, [
-                attempts,
-                lockedUntil,
-                user.id
-            ]);
+            `,
+        [attempts, lockedUntil, user.id],
+      );
 
-            await logLogin(
-                client,
-                user.id,
-                identifier,
-                false,
-                "INVALID_PASSWORD",
-                metadata
-            );
+      await logLogin(
+        client,
+        user.id,
+        identifier,
+        false,
+        "INVALID_PASSWORD",
+        metadata,
+      );
 
-            await client.query("COMMIT");
+      await client.query("COMMIT");
 
-            return invalidLogin;
-        }
+      return invalidLogin;
+    }
 
-        // ยังไม่มี Change Password API
-        // จึงไม่อนุญาตให้บัญชีที่ต้องเปลี่ยนรหัสผ่านเข้าใช้งาน
+    // ยังไม่มี Change Password API
+    // จึงไม่อนุญาตให้บัญชีที่ต้องเปลี่ยนรหัสผ่านเข้าใช้งาน
 
-        if (user.must_change_password) {
+    // =====================================
+    // FIRST LOGIN / CHANGE PASSWORD
+    // =====================================
 
-            await client.query("COMMIT");
+    if (user.must_change_password) {
+      if (newPassword === undefined) {
+        await client.query("COMMIT");
 
-            return {
-                success: false,
-                statusCode: 403,
-                message: "Password change required"
-            };
-        }
+        return {
+          success: false,
+          statusCode: 403,
+          code: "PASSWORD_CHANGE_REQUIRED",
+          mustChangePassword: true,
+          message: "Please change your password before signing in",
+        };
+      }
 
-        // CREATE SESSION
+      // Validate new password
 
-        const token = generateSessionToken();
-        const tokenHash = hashSessionToken(token);
-        const expiresAt = getSessionExpiry();
+      if (
+        typeof newPassword !== "string" ||
+        !newPassword ||
+        Buffer.byteLength(newPassword, "utf8") > 256
+      ) {
+        await client.query("COMMIT");
 
-        await client.query(`
+        return {
+          success: false,
+          statusCode: 400,
+          code: "INVALID_NEW_PASSWORD",
+          message: "Invalid new password",
+        };
+      }
+
+      // Prevent reuse of temporary password
+
+      if (newPassword === password) {
+        await client.query("COMMIT");
+
+        return {
+          success: false,
+          statusCode: 400,
+          code: "PASSWORD_REUSE_NOT_ALLOWED",
+          message: "New password must be different from the temporary password",
+        };
+      }
+
+      // Check password policy
+
+      try {
+        validatePassword(newPassword);
+      } catch (error) {
+        await client.query("COMMIT");
+
+        return {
+          success: false,
+          statusCode: 400,
+          code: "INVALID_NEW_PASSWORD",
+          message: error.message,
+        };
+      }
+
+      // Generate new password hash
+
+      const newPasswordHash = await hashPassword(newPassword);
+
+      // Update user password
+
+      await client.query(
+        `
+        UPDATE auth.users
+        SET
+            password_hash = $1,
+            must_change_password = FALSE,
+            password_changed_at = NOW(),
+            failed_login_attempts = 0,
+            locked_until = NULL,
+            updated_at = NOW()
+        WHERE id = $2
+    `,
+        [newPasswordHash, user.id],
+      );
+
+      // Revoke previous sessions
+
+      await client.query(
+        `
+        UPDATE auth.sessions
+        SET revoked_at = NOW()
+        WHERE user_id = $1
+          AND revoked_at IS NULL
+    `,
+        [user.id],
+      );
+
+      user.must_change_password = false;
+    } else if (newPassword !== undefined) {
+      await client.query("COMMIT");
+
+      return {
+        success: false,
+        statusCode: 409,
+        code: "PASSWORD_CHANGE_NOT_REQUIRED",
+        message: "First login password change is not required",
+      };
+    }
+
+    // CREATE SESSION
+
+    const token = generateSessionToken();
+    const tokenHash = hashSessionToken(token);
+    const expiresAt = getSessionExpiry();
+
+    await client.query(
+      `
             INSERT INTO auth.sessions (
                 user_id,
                 session_token_hash,
@@ -318,15 +505,18 @@ async function login(identifier, password, metadata = {}) {
                 expires_at
             )
             VALUES ($1, $2, $3, $4, $5)
-        `, [
-            user.id,
-            tokenHash,
-            metadata.ip || null,
-            metadata.userAgent || null,
-            expiresAt
-        ]);
+        `,
+      [
+        user.id,
+        tokenHash,
+        metadata.ip || null,
+        metadata.userAgent || null,
+        expiresAt,
+      ],
+    );
 
-        await client.query(`
+    await client.query(
+      `
             UPDATE auth.users
 
             SET
@@ -336,51 +526,39 @@ async function login(identifier, password, metadata = {}) {
                 updated_at = NOW()
 
             WHERE id = $1
-        `, [user.id]);
+        `,
+      [user.id],
+    );
 
-        await logLogin(
-            client,
-            user.id,
-            identifier,
-            true,
-            null,
-            metadata
-        );
+    await logLogin(client, user.id, identifier, true, null, metadata);
 
-        const access = await getUserAccess(
-            user.id,
-            client
-        );
+    const access = await getUserAccess(user.id, client);
 
-        await client.query("COMMIT");
+    await client.query("COMMIT");
 
-        return {
-            success: true,
-            token,
-            expiresAt,
+    return {
+      success: true,
+      token,
+      expiresAt,
 
-            user: {
-                id: user.id,
-                staff_id: user.staff_id,
-                email: user.email,
-                username: user.username,
-                first_name: user.first_name,
-                last_name: user.last_name,
-                avatar_url: user.avatar_url,
-                ...access
-            }
-        };
+      user: {
+        id: user.id,
+        staff_id: user.staff_id,
+        email: user.email,
+        username: user.username,
+        first_name: user.first_name,
+        last_name: user.last_name,
+        avatar_url: user.avatar_url,
+        ...access,
+      },
+    };
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
 
-    } catch (error) {
-
-        await client.query("ROLLBACK").catch(() => {});
-
-        throw error;
-
-    } finally {
-
-        client.release();
-    }
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 // =========================================
@@ -388,17 +566,14 @@ async function login(identifier, password, metadata = {}) {
 // =========================================
 
 async function getSession(token) {
+  if (typeof token !== "string" || !/^[a-f0-9]{64}$/.test(token)) {
+    return null;
+  }
 
-    if (
-        typeof token !== "string" ||
-        !/^[a-f0-9]{64}$/.test(token)
-    ) {
-        return null;
-    }
+  const tokenHash = hashSessionToken(token);
 
-    const tokenHash = hashSessionToken(token);
-
-    const result = await pool.query(`
+  const result = await pool.query(
+    `
         SELECT
             s.id AS session_id,
             s.expires_at,
@@ -422,35 +597,36 @@ async function getSession(token) {
           AND u.is_active = TRUE
           AND u.is_verified = TRUE
           AND u.must_change_password = FALSE
-    `, [tokenHash]);
+    `,
+    [tokenHash],
+  );
 
-    if (result.rowCount === 0) {
-        return null;
-    }
+  if (result.rowCount === 0) {
+    return null;
+  }
 
-    const {
-        session_id,
-        expires_at,
-        ...user
-    } = result.rows[0];
+  const { session_id, expires_at, ...user } = result.rows[0];
 
-    const access = await getUserAccess(user.id);
+  const access = await getUserAccess(user.id);
 
-    await pool.query(`
+  await pool.query(
+    `
         UPDATE auth.sessions
         SET last_activity_at = NOW()
         WHERE id = $1
           AND revoked_at IS NULL
-    `, [session_id]);
+    `,
+    [session_id],
+  );
 
-    return {
-        sessionId: session_id,
-        expiresAt: expires_at,
-        user: {
-            ...user,
-            ...access
-        }
-    };
+  return {
+    sessionId: session_id,
+    expiresAt: expires_at,
+    user: {
+      ...user,
+      ...access,
+    },
+  };
 }
 
 // =========================================
@@ -458,29 +634,26 @@ async function getSession(token) {
 // =========================================
 
 async function logout(token) {
+  if (typeof token !== "string" || !/^[a-f0-9]{64}$/.test(token)) {
+    return;
+  }
 
-    if (
-        typeof token !== "string" ||
-        !/^[a-f0-9]{64}$/.test(token)
-    ) {
-        return;
-    }
-
-    await pool.query(`
+  await pool.query(
+    `
         UPDATE auth.sessions
 
         SET revoked_at = NOW()
 
         WHERE session_token_hash = $1
           AND revoked_at IS NULL
-    `, [
-        hashSessionToken(token)
-    ]);
+    `,
+    [hashSessionToken(token)],
+  );
 }
 
 module.exports = {
-    login,
-    logout,
-    getSession,
-    getUserAccess
+  login,
+  logout,
+  getSession,
+  getUserAccess,
 };

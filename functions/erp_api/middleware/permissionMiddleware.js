@@ -8,6 +8,46 @@ const {
 // CHECK PERMISSION
 // =========================================
 
+function hasPermission(user, permission) {
+
+    if (!user || typeof permission !== "string") {
+        return false;
+    }
+
+    // Super Admin
+
+    if (user.isSuperAdmin === true) {
+        return true;
+    }
+
+    // =====================================
+    // COMMUNICATION APPLICATION PERMISSION
+    // =====================================
+
+    if (permission.startsWith("communication.")) {
+
+        if (!Array.isArray(user.applications)) {
+            return false;
+        }
+
+        return user.applications.some(
+            app =>
+                app.app_code === "communication" &&
+                Array.isArray(app.permissions) &&
+                app.permissions.includes(permission)
+        );
+    }
+
+    // =====================================
+    // EXISTING GLOBAL PERMISSIONS
+    // =====================================
+
+    return (
+        Array.isArray(user.permissions) &&
+        user.permissions.includes(permission)
+    );
+}
+
 async function requirePermission(req, permission) {
 
     const auth = await authenticateSession(req);
@@ -23,9 +63,7 @@ async function requirePermission(req, permission) {
         return auth;
     }
 
-    const permissions = auth.user.permissions || [];
-
-    if (!permissions.includes(permission)) {
+    if (!hasPermission(auth.user, permission)) {
 
         return {
             success: false,
@@ -62,6 +100,7 @@ async function requireSuperAdmin(req) {
 }
 
 module.exports = {
+    hasPermission,
     requirePermission,
     requireSuperAdmin
 };

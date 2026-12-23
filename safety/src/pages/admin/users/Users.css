@@ -799,3 +799,694 @@
   }
 
 }
+
+/* =========================================
+   ADD USER MODAL
+========================================= */
+
+.um-add-user-modal {
+  max-width: 720px;
+}
+
+.um-add-user-content {
+  padding: 24px;
+}
+
+.um-form-section {
+  margin-bottom: 25px;
+}
+
+.um-form-section:last-child {
+  margin-bottom: 0;
+}
+
+.um-form-section h3 {
+  margin: 0 0 18px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #1e293b;
+}
+
+.um-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.um-form-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #475569;
+}
+
+.um-form-grid input {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  outline: none;
+  background: #fff;
+  color: #334155;
+  font-size: 12px;
+  box-sizing: border-box;
+  transition: 0.2s;
+}
+
+.um-form-grid input:focus {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.08);
+}
+
+.um-form-grid input::placeholder {
+  color: #94a3b8;
+}
+
+.um-add-user-modal .um-modal-footer {
+  gap: 10px;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 640px) {
+
+  .um-form-grid {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .um-add-user-content {
+    padding: 18px;
+  }
+
+  .um-add-user-modal {
+    max-height: 90vh;
+  }
+
+}
+
+
+
+/* =========================================
+   ROLE / PERMISSION SELECTOR
+========================================= */
+
+.um-permission-help {
+  margin: -8px 0 15px;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.um-role-picker {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.um-role-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px;
+  border: 1px solid #e2e8f0;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.um-role-option:hover {
+  border-color: #93c5fd;
+  background: #f8fbff;
+}
+
+.um-role-option input {
+  width: 17px;
+  height: 17px;
+  accent-color: #2563eb;
+}
+
+.um-role-option span {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.um-role-option strong {
+  font-size: 12px;
+  color: #1e293b;
+}
+
+.um-role-option small {
+  font-size: 10px;
+  color: #94a3b8;
+}
+
+.um-selected-permissions {
+  margin-top: 18px;
+  padding: 16px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 9px;
+}
+
+.um-permission-heading {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  font-size: 12px;
+}
+
+.um-permission-heading span {
+  color: #2563eb;
+}
+
+.um-permission-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.um-permission-chip {
+  padding: 6px 9px;
+  background: #eff6ff;
+  color: #2563eb;
+  border-radius: 5px;
+  font-size: 10px;
+}
+
+.um-permission-empty {
+  color: #94a3b8;
+  font-size: 12px;
+}
+
+@media (max-width: 640px) {
+  .um-role-picker {
+    grid-template-columns: 1fr;
+  }
+}
+
+
+/* =========================================
+   USER TABLE ACTION BUTTONS
+========================================= */
+
+.um-user-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+}
+
+.um-action-button {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+
+    padding: 0;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+
+    background: #ffffff;
+    cursor: pointer;
+
+    transition: all 0.18s ease;
+}
+
+/* Force SVG icons to be visible */
+
+.um-action-button svg {
+    display: block !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+
+    width: 18px !important;
+    height: 18px !important;
+    min-width: 18px !important;
+
+    stroke: currentColor !important;
+    stroke-width: 2 !important;
+    fill: none !important;
+}
+
+.um-action-button svg * {
+    stroke: currentColor !important;
+    fill: none !important;
+}
+
+/* View Button */
+
+.um-action-view {
+    color: #475569 !important;
+}
+
+.um-action-view:hover {
+    color: #2563eb !important;
+    background: #eff6ff;
+    border-color: #bfdbfe;
+}
+
+/* Edit Button */
+
+.um-action-edit {
+    color: #2563eb !important;
+}
+
+.um-action-edit:hover {
+    color: #1d4ed8 !important;
+    background: #eff6ff;
+    border-color: #93c5fd;
+}
+
+.um-action-button:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+}
+
+/* Disabled Button */
+
+.um-action-button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    background: #f8fafc;
+}
+
+
+
+/* GLOBAL ROLE EDITOR */
+
+.um-role-save-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 16px;
+}
+
+.um-role-save-success {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    margin-top: 12px;
+    padding: 12px 14px;
+
+    background: #f0fdf4;
+    color: #15803d;
+    border: 1px solid #bbf7d0;
+    border-radius: 8px;
+
+    font-size: 13px;
+}
+
+.um-role-save-success svg {
+    display: block;
+    stroke: currentColor;
+    flex-shrink: 0;
+}
+
+
+/* =========================================
+   EDIT USER MODAL DESIGN
+========================================= */
+
+.um-modal.um-edit-user-modal {
+    width: min(1080px, calc(100vw - 32px));
+    max-width: 1080px;
+    max-height: 92vh;
+
+    display: flex;
+    flex-direction: column;
+
+    overflow: hidden;
+    border-radius: 16px;
+    background: #ffffff;
+
+    box-shadow:
+        0 20px 60px rgba(15, 23, 42, 0.16);
+}
+
+/* =========================================
+   MODAL HEADER
+========================================= */
+
+.um-edit-user-modal .um-modal-header {
+    flex-shrink: 0;
+    padding: 22px 26px;
+    border-bottom: 1px solid #e8edf3;
+    background: #ffffff;
+}
+
+.um-edit-user-modal .um-modal-header h2 {
+    margin: 0;
+    font-size: 21px;
+    font-weight: 650;
+    color: #172033;
+}
+
+.um-edit-user-modal .um-modal-header p {
+    margin: 5px 0 0;
+    font-size: 13px;
+    color: #64748b;
+}
+
+/* Close icon */
+
+.um-edit-user-modal .um-modal-header .um-icon-button {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+
+    width: 34px;
+    height: 34px;
+    color: #64748b !important;
+    background: #f8fafc;
+    border-radius: 8px;
+}
+
+.um-edit-user-modal .um-modal-header .um-icon-button svg {
+    display: block !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    width: 18px !important;
+    height: 18px !important;
+    stroke: currentColor !important;
+    fill: none !important;
+}
+
+.um-edit-user-modal .um-modal-header .um-icon-button svg * {
+    stroke: currentColor !important;
+}
+
+/* =========================================
+   CONTENT GRID - TWO COLUMNS
+========================================= */
+
+.um-edit-user-modal .um-edit-content {
+    display: grid;
+    grid-template-columns:
+        minmax(0, 1fr)
+        minmax(0, 1fr);
+
+    align-items: start;
+    gap: 20px;
+
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+
+    padding: 22px 26px;
+    background: #f8fafc;
+}
+
+/* =========================================
+   PROFILE CARD
+========================================= */
+
+.um-edit-user-modal .um-edit-profile {
+    grid-column: 1 / -1;
+
+    padding: 16px 18px;
+    margin: 0;
+
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    background: #ffffff;
+}
+
+.um-edit-profile .um-avatar {
+    width: 48px;
+    height: 48px;
+    flex-shrink: 0;
+}
+
+.um-edit-profile .um-user-info strong {
+    font-size: 15px;
+    font-weight: 600;
+    color: #172033;
+}
+
+.um-edit-profile .um-user-info span {
+    margin-top: 4px;
+    color: #64748b;
+    font-size: 12px;
+}
+
+/* =========================================
+   ROLE & APPLICATION CARDS
+========================================= */
+
+.um-edit-roles,
+.um-edit-applications {
+    min-width: 0;
+
+    padding: 18px !important;
+    margin: 0 !important;
+
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+}
+
+.um-edit-user-modal .um-form-section h3 {
+    margin: 0 0 8px;
+
+    font-size: 15px;
+    font-weight: 650;
+    color: #172033;
+}
+
+.um-edit-user-modal .um-form-hint {
+    display: block;
+
+    margin: 8px 0 12px;
+
+    font-size: 12px;
+    line-height: 1.6;
+    color: #64748b;
+}
+
+/* =========================================
+   ROLES
+========================================= */
+
+.um-edit-roles .um-role-options {
+    display: grid;
+    grid-template-columns:
+        repeat(2, minmax(0, 1fr));
+
+    gap: 8px;
+}
+
+.um-edit-roles .um-role-option {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+
+    min-height: 60px;
+
+    padding: 10px;
+    margin: 0;
+
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    background: #ffffff;
+
+    cursor: pointer;
+
+    transition:
+        background 0.15s,
+        border-color 0.15s;
+}
+
+.um-edit-roles .um-role-option:hover {
+    border-color: #93c5fd;
+    background: #f8fbff;
+}
+
+.um-edit-roles .um-role-option:has(input:checked) {
+    border-color: #93c5fd;
+    background: #eff6ff;
+}
+
+.um-edit-roles input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+
+    flex-shrink: 0;
+    accent-color: #2563eb;
+}
+
+.um-edit-roles .um-role-option-info {
+    min-width: 0;
+}
+
+.um-edit-roles .um-role-option-info strong {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    color: #1e293b;
+}
+
+.um-edit-roles .um-role-option-info small {
+    display: block;
+
+    margin-top: 3px;
+
+    font-size: 10px;
+    color: #64748b;
+    line-height: 1.5;
+}
+
+/* =========================================
+   APPLICATION ACCESS
+========================================= */
+
+.um-edit-applications .um-role-options {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.um-edit-applications .um-role-option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+
+    min-height: 58px;
+
+    padding: 12px;
+    margin: 0;
+
+    border: 1px solid #e2e8f0;
+    border-radius: 9px;
+    background: #ffffff;
+}
+
+.um-edit-applications .um-role-option-info {
+    min-width: 0;
+    flex: 1;
+}
+
+.um-edit-applications .um-role-option-info strong {
+    display: block;
+    font-size: 13px;
+    color: #1e293b;
+}
+
+.um-edit-applications .um-role-option-info small {
+    margin-top: 4px;
+    font-size: 11px;
+    color: #64748b;
+}
+
+/* Align all dropdowns */
+
+.um-edit-applications .um-role-option select {
+    flex-shrink: 0;
+    width: 160px !important;
+    min-width: 0 !important;
+
+    margin-left: auto;
+    padding: 9px 10px !important;
+
+    border: 1px solid #dce3ed !important;
+    border-radius: 7px !important;
+    background: #ffffff !important;
+
+    font-size: 12px;
+    color: #1e293b;
+
+    cursor: pointer;
+}
+
+.um-edit-applications select:focus {
+    outline: 2px solid #bfdbfe;
+    border-color: #2563eb !important;
+}
+
+.um-edit-applications .um-role-option:has(
+    select option:checked:not([value=""])
+) {
+    border-color: #bfdbfe;
+    background: #f8fbff;
+}
+
+/* =========================================
+   SAVE ROLE BUTTON
+========================================= */
+
+.um-edit-roles .um-role-save-actions {
+    display: flex;
+    justify-content: flex-end;
+
+    padding-top: 12px;
+    margin-top: 10px;
+
+    border-top: 1px solid #edf0f5;
+}
+
+.um-edit-user-modal .um-edit-content > .um-error {
+    grid-column: 1 / -1;
+}
+
+/* =========================================
+   FIXED MODAL FOOTER
+========================================= */
+
+.um-edit-user-modal .um-modal-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+
+    flex-shrink: 0;
+
+    padding: 16px 26px;
+
+    background: #ffffff;
+    border-top: 1px solid #e2e8f0;
+}
+
+.um-edit-user-modal .um-btn {
+    min-height: 40px;
+    border-radius: 8px;
+    font-size: 13px;
+}
+
+/* =========================================
+   RESPONSIVE
+========================================= */
+
+@media (max-width: 850px) {
+
+    .um-edit-user-modal .um-edit-content {
+        grid-template-columns: minmax(0, 1fr);
+        padding: 16px;
+    }
+
+    .um-edit-user-modal .um-modal-header,
+    .um-edit-user-modal .um-modal-footer {
+        padding: 16px;
+    }
+}
+
+@media (max-width: 480px) {
+
+    .um-modal.um-edit-user-modal {
+        width: calc(100vw - 20px);
+        max-height: 94vh;
+    }
+
+    .um-edit-roles .um-role-options {
+        grid-template-columns: 1fr;
+    }
+
+    .um-edit-applications .um-role-option select {
+        width: 125px !important;
+    }
+}

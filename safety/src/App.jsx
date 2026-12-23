@@ -24,7 +24,6 @@ import {
   Settings,
 } from "lucide-react";
 
-
 // =========================================
 // AUTHENTICATION
 // =========================================
@@ -32,7 +31,7 @@ import {
 import Login from "./pages/auth/Login";
 import Register from "./pages/auth/Register";
 
-import { AuthProvider } from "./contexts/AuthContext";
+import { AuthProvider, useAuth } from "./contexts/AuthContext";
 import ProtectedRoute from "./components/ProtectedRoute";
 import { AvatarProvider } from "./contexts/AvatarContext";
 
@@ -43,7 +42,11 @@ import { AvatarProvider } from "./contexts/AvatarContext";
 import AppLoading from "./components/loading/AppLoading";
 import UserProfile from "./components/profile/UserProfile";
 import ChatNotifications from "./components/ChatNotifications";
-import { ChatUnreadProvider, useChatUnread, UnreadBadge } from "./contexts/ChatUnreadContext";
+import {
+  ChatUnreadProvider,
+  useChatUnread,
+  UnreadBadge,
+} from "./contexts/ChatUnreadContext";
 
 // =========================================
 // APPLICATION PAGES
@@ -135,14 +138,88 @@ const menus = [
 // DASHBOARD
 // =========================================
 
-
-
 // =========================================
 // ERP APPLICATION LAYOUT
 // =========================================
 
 function ERPLayout() {
-  const {total:unreadTotal}=useChatUnread();
+  const { total: unreadTotal } = useChatUnread();
+  const { hasApplicationPermission, isSuperAdmin } = useAuth();
+
+  // =========================================
+  // APPLICATION ACCESS CONFIGURATION
+  // =========================================
+
+  const applicationRules = {
+    inventory: {
+      appCode: "inventory",
+      permission: "inventory.view",
+    },
+
+    warehouse: {
+      appCode: "inventory",
+      permission: "warehouse.view",
+    },
+
+    accounting: {
+      appCode: "accounting",
+      permission: "accounting.view",
+    },
+
+    purchasing: {
+      appCode: "purchasing",
+      permission: "purchasing.view",
+    },
+
+    sales: {
+      appCode: "crm",
+      permission: "crm.view",
+    },
+
+    crm: {
+      appCode: "crm",
+      permission: "crm.view",
+    },
+
+    communication: {
+      appCode: "communication",
+      permission: "communication.view",
+    },
+  };
+
+  // =========================================
+  // CHECK APPLICATION ACCESS
+  // =========================================
+
+  function canAccess(path) {
+    const section = path.split("/").filter(Boolean)[0];
+
+    // ERP landing page
+
+    if (!section) {
+      return true;
+    }
+
+    // Super Admin
+
+    if (isSuperAdmin) {
+      return true;
+    }
+
+    // Administration is restricted
+
+    if (section === "administration" || section === "admin") {
+      return false;
+    }
+
+    const rule = applicationRules[section];
+
+    if (!rule) {
+      return false;
+    }
+
+    return hasApplicationPermission(rule.appCode, rule.permission);
+  }
 
   const location = useLocation();
 
@@ -155,23 +232,15 @@ function ERPLayout() {
   // =========================================
 
   useEffect(() => {
-
     const timer = setTimeout(() => {
-
       setLoadedPath(pathname);
-
     }, 700);
 
     return () => clearTimeout(timer);
-
   }, [pathname]);
 
   if (loadedPath !== pathname) {
-
-    return (
-      <AppLoading pathname={pathname} />
-    );
-
+    return <AppLoading pathname={pathname} />;
   }
 
   // =========================================
@@ -179,12 +248,33 @@ function ERPLayout() {
   // =========================================
 
   if (
-    pathname === "/sales" ||
-    pathname.startsWith("/sales/")
-  ) {
+  pathname === "/crm" ||
+  pathname.startsWith("/crm/")
+) {
+  return (
+    <Navigate
+      to={pathname.replace(/^\/crm/, "/sales")}
+      replace
+    />
+  );
+}
 
+  if (!canAccess(pathname)) {
+    return (
+      <main style={{ padding: 40, maxWidth: 620, margin: "0 auto" }}>
+        <ShieldCheck size={36} />
+        <h1>Access denied</h1>
+        <p>
+          Your account does not have permission to access this module. Contact
+          your administrator.
+        </p>
+        <NavLink to="/">Back to ERP</NavLink>
+      </main>
+    );
+  }
+
+  if (pathname === "/sales" || pathname.startsWith("/sales/")) {
     return <CRM />;
-
   }
 
   // =========================================
@@ -192,22 +282,15 @@ function ERPLayout() {
   // =========================================
 
   if (pathname === "/communication") {
-
     return <Communication />;
-
   }
 
   // =========================================
   // ADMINISTRATION WORKSPACE
   // =========================================
 
-  if (
-    pathname === "/administration" ||
-    pathname === "/admin"
-  ) {
-
+  if (pathname === "/administration" || pathname === "/admin") {
     return <AdminConsole />;
-
   }
 
   // =========================================
@@ -215,9 +298,7 @@ function ERPLayout() {
   // =========================================
 
   if (pathname === "/warehouse") {
-
     return <WarehousePage />;
-
   }
 
   // =========================================
@@ -254,157 +335,122 @@ function ERPLayout() {
   // =========================================
 
   return (
-
     <div className="erp-layout">
-
       {/* MAIN SIDEBAR */}
 
       <aside className="sidebar">
-
         <div className="brand">
-
           <h2>Safety ERP</h2>
 
           <small>Enterprise System</small>
-
         </div>
 
         {/* APPLICATION NAVIGATION */}
 
         <nav>
+          {menus
+            .filter((menu) => canAccess(menu.path))
+            .map((menu) => {
+              const Icon = menu.icon;
 
-          {menus.map((menu) => {
+              return (
+                <NavLink
+                  key={menu.path}
+                  to={
+                    menu.path === "/communication" && unreadTotal > 0
+                      ? "/communication?inbox=1"
+                      : menu.path
+                  }
+                  end={menu.path === "/"}
+                >
+                  <Icon size={19} />
 
-            const Icon = menu.icon;
-
-            return (
-
-              <NavLink
-                key={menu.path}
-                to={menu.path === "/communication" && unreadTotal>0 ? "/communication?inbox=1" : menu.path}
-                end={menu.path === "/"}
-              >
-
-                <Icon size={19} />
-
-                <span>
-                  {menu.name}
-                </span>
-                {menu.path === "/communication" && <UnreadBadge className="erp-chat-badge" count={unreadTotal}/>}
-
-              </NavLink>
-
-            );
-
-          })}
-
+                  <span>{menu.name}</span>
+                  {menu.path === "/communication" && (
+                    <UnreadBadge
+                      className="erp-chat-badge"
+                      count={unreadTotal}
+                    />
+                  )}
+                </NavLink>
+              );
+            })}
         </nav>
-
       </aside>
 
       {/* ERP WORKSPACE */}
 
       <div className="workspace">
-
         {/* TOPBAR */}
 
         <header className="topbar">
-
-          <strong>
-            Safety ERP System
-          </strong>
+          <strong>Safety ERP System</strong>
 
           <div className="erp-topbar-right">
-
             <span className="erp-environment-label">
               Development Environment
             </span>
 
             <UserProfile />
-
           </div>
-
         </header>
 
         {/* APPLICATION ROUTES */}
 
         <main className="main-content">
-
           <Routes>
-
             {/* DASHBOARD */}
 
             <Route
               path="/"
-              element={<Dashboard />}
+              element={
+                hasApplicationPermission("dashboard", "dashboard.view") ? (
+                  <Dashboard />
+                ) : (
+                  <div style={{ padding: 24 }}>
+                    <h2>Welcome to Safety ERP</h2>
+                    <p>Select an available application from the menu.</p>
+                  </div>
+                )
+              }
             />
 
             {/* INVENTORY */}
 
-            <Route
-              path="/inventory"
-              element={<InventoryPage />}
-            />
+            <Route path="/inventory" element={<InventoryPage />} />
 
             {/* ACCOUNTING */}
 
-            <Route
-              path="/accounting"
-              element={<AccountingPage />}
-            />
+            <Route path="/accounting" element={<AccountingPage />} />
 
             {/* HUMAN RESOURCES */}
 
-            <Route
-              path="/hr"
-              element={<HumanResourcesPage />}
-            />
+            <Route path="/hr" element={<HumanResourcesPage />} />
 
             {/* PURCHASING */}
 
-            <Route
-              path="/purchasing"
-              element={<PurchasingPage />}
-            />
+            <Route path="/purchasing" element={<PurchasingPage />} />
 
             {/* EMAIL */}
 
-            <Route
-              path="/email"
-              element={<EmailPage />}
-            />
+            <Route path="/email" element={<EmailPage />} />
 
             {/* REPORTS */}
 
-            <Route
-              path="/reports"
-              element={<Reports />}
-            />
+            <Route path="/reports" element={<Reports />} />
 
             {/* SETTINGS */}
 
-            <Route
-              path="/settings"
-              element={<SettingsPage />}
-            />
+            <Route path="/settings" element={<SettingsPage />} />
 
             {/* FALLBACK */}
 
-            <Route
-              path="*"
-              element={<Navigate to="/" replace />}
-            />
-
+            <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
-
         </main>
-
       </div>
-
     </div>
-
   );
-
 }
 
 // =========================================
@@ -412,58 +458,37 @@ function ERPLayout() {
 // =========================================
 
 function App() {
-
   return (
-
     <BrowserRouter>
-
       <AuthProvider>
         <AvatarProvider>
-        <ChatUnreadProvider>
-        <Routes>
+          <ChatUnreadProvider>
+            <Routes>
+              {/* LOGIN PAGE */}
 
-          {/* LOGIN PAGE */}
+              <Route path="/login" element={<Login />} />
 
-          <Route
-            path="/login"
-            element={<Login />}
-          />
+              {/* REGISTER PAGE */}
 
-          {/* REGISTER PAGE */}
+              <Route path="/register" element={<Register />} />
 
-          <Route
-            path="/register"
-            element={<Register />}
-          />
+              {/* PROTECTED ERP APPLICATION */}
 
-          {/* PROTECTED ERP APPLICATION */}
-
-          <Route
-
-            path="/*"
-
-            element={
-
-              <ProtectedRoute>
-
-                <ERPLayout />
-
-              </ProtectedRoute>
-
-            }
-
-          />
-
-        </Routes>
-        <ChatNotifications />
-        </ChatUnreadProvider>
+              <Route
+                path="/*"
+                element={
+                  <ProtectedRoute>
+                    <ERPLayout />
+                  </ProtectedRoute>
+                }
+              />
+            </Routes>
+            <ChatNotifications />
+          </ChatUnreadProvider>
         </AvatarProvider>
       </AuthProvider>
-
     </BrowserRouter>
-
   );
-
 }
 
 export default App;

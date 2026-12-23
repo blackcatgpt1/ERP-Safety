@@ -3,6 +3,7 @@
 const pool = require("../config/postgres");
 const { authenticateSession } = require("../middleware/sessionMiddleware");
 const attachments = require("../services/directAttachmentService");
+const { hasPermission } = require("../middleware/permissionMiddleware");
 
 function send(res, code, data) {
     res.writeHead(code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
@@ -53,6 +54,11 @@ function createDirectMessageRoutes(db = pool, authSession = authenticateSession)
             const auth = await authSession(req);
             if (!auth.success) {
                 send(res, auth.statusCode || 401, { success: false, message: auth.message || "Authentication required" });
+                return true;
+            }
+            if (!hasPermission(auth.user, "communication.view") ||
+                (req.method === "POST" && !readRequest && !hasPermission(auth.user, "communication.create"))) {
+                send(res, 403, { success: false, message: "Permission denied" });
                 return true;
             }
             const me = String(auth.user.id);

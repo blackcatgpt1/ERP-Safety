@@ -19,7 +19,7 @@ const config = neonUrl
         connectionString: neonUrl,
         max: 10,
         idleTimeoutMillis: 30000,
-        connectionTimeoutMillis: 15000,
+        connectionTimeoutMillis: 30000,
         statement_timeout: 15000,
         application_name: "Safety ERP Backend"
     }
@@ -36,6 +36,7 @@ const config = neonUrl
         idleTimeoutMillis: 30000,
         connectionTimeoutMillis: 5000,
         statement_timeout: 15000,
+
 
         application_name: "Safety ERP Backend"
     };

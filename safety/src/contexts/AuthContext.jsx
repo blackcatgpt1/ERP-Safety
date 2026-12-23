@@ -11,6 +11,7 @@ import passkeyService from "../services/passkeyService";
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
+
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [sessionError, setSessionError] = useState("");
@@ -18,14 +19,23 @@ export function AuthProvider({ children }) {
   const isAuthenticated = Boolean(user);
   const isSuperAdmin = user?.isSuperAdmin === true;
 
+  // =========================================
+  // CHECK SESSION
+  // =========================================
+
   async function checkSession() {
+
     setLoading(true);
     setSessionError("");
 
     try {
+
       const result = await localAuthApi.me();
+
       setUser(result.user);
+
     } catch (error) {
+
       setUser(null);
 
       if (error.status !== 401) {
@@ -33,8 +43,11 @@ export function AuthProvider({ children }) {
           "ไม่สามารถตรวจสอบการเข้าสู่ระบบได้"
         );
       }
+
     } finally {
+
       setLoading(false);
+
     }
   }
 
@@ -42,8 +55,16 @@ export function AuthProvider({ children }) {
     checkSession();
   }, []);
 
+  // =========================================
+  // LOGIN
+  // =========================================
+
   async function login(identifier, password) {
-    await localAuthApi.login(identifier, password);
+
+    await localAuthApi.login(
+      identifier,
+      password
+    );
 
     const session = await localAuthApi.me();
 
@@ -52,6 +73,11 @@ export function AuthProvider({ children }) {
 
     return session.user;
   }
+
+  // =========================================
+  // PASSKEY LOGIN
+  // =========================================
+
   async function loginWithSecurityKey() {
 
     await passkeyService.loginWithSecurityKey();
@@ -62,32 +88,102 @@ export function AuthProvider({ children }) {
     setSessionError("");
 
     return session.user;
-}
+  }
+
+  // =========================================
+  // LOGOUT
+  // =========================================
 
   async function logout() {
+
     await localAuthApi.logout();
 
     setUser(null);
     setSessionError("");
   }
 
+  // =========================================
+  // GLOBAL PERMISSION
+  // =========================================
+
   function hasPermission(permission) {
+
     if (!user) return false;
 
     if (user.isSuperAdmin === true) {
       return true;
     }
 
-    return user.permissions?.includes(permission) || false;
+    return (
+      Array.isArray(user.permissions) &&
+      user.permissions.includes(permission)
+    );
   }
 
+  // =========================================
+  // GLOBAL ROLE
+  // =========================================
+
   function hasRole(roleCode) {
+
     return (
       user?.roles?.some(
         (role) => role.role_code === roleCode
       ) || false
     );
   }
+
+  // =========================================
+  // APPLICATION ACCESS
+  // =========================================
+
+  function hasApplicationAccess(appCode) {
+
+    if (!user) return false;
+
+    if (user.isSuperAdmin === true) {
+      return true;
+    }
+
+    if (!Array.isArray(user.applications)) {
+      return false;
+    }
+
+    return user.applications.some(
+      (app) => app.app_code === appCode
+    );
+  }
+
+  // =========================================
+  // APPLICATION PERMISSION
+  // =========================================
+
+  function hasApplicationPermission(
+    appCode,
+    permission
+  ) {
+
+    if (!user) return false;
+
+    if (user.isSuperAdmin === true) {
+      return true;
+    }
+
+    if (!Array.isArray(user.applications)) {
+      return false;
+    }
+
+    return user.applications.some(
+      (app) =>
+        app.app_code === appCode &&
+        Array.isArray(app.permissions) &&
+        app.permissions.includes(permission)
+    );
+  }
+
+  // =========================================
+  // AUTH CONTEXT PROVIDER
+  // =========================================
 
   return (
     <AuthContext.Provider
@@ -97,12 +193,17 @@ export function AuthProvider({ children }) {
         sessionError,
         isAuthenticated,
         isSuperAdmin,
+
         login,
         loginWithSecurityKey,
         logout,
         checkSession,
+
         hasPermission,
         hasRole,
+
+        hasApplicationAccess,
+        hasApplicationPermission,
       }}
     >
       {children}
@@ -110,7 +211,12 @@ export function AuthProvider({ children }) {
   );
 }
 
+// =========================================
+// USE AUTH HOOK
+// =========================================
+
 export function useAuth() {
+
   const context = useContext(AuthContext);
 
   if (!context) {

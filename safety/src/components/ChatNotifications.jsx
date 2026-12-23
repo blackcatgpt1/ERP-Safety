@@ -42,8 +42,8 @@ function NotificationFeed() {
                 const response = await fetch(API_BASE + "/communication/inbox", {
                     signal: ctrl.signal, credentials: "include", cache: "no-store", headers: {Accept:"application/json"},
                 });
-                if (response.status === 401) {
-                    initialized = false; seen.clear();
+                if (response.status === 401 || response.status === 403) {
+                    initialized = false; seen.clear(); updateUnread([]);
                     setToasts([]);
                     return;
                 }
@@ -106,6 +106,6 @@ function NotificationFeed() {
     </aside>;
 }
 export default function ChatNotifications() {
-    const {user, isAuthenticated} = useAuth();
-    return isAuthenticated && user?.id != null ? <NotificationFeed key={String(user.id)}/> : null;
+    const {user, isAuthenticated, hasPermission} = useAuth();
+    return isAuthenticated && user?.id != null && hasPermission("communication.view") ? <NotificationFeed key={String(user.id)}/> : null;
 }

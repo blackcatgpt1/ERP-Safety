@@ -148,3 +148,13 @@
     .dm-gif-header strong{font-size:14px}
     .dm-gif-search{min-height:34px}
 }
+
+/* Voice and video controls in direct-message header */
+.dm-conversation-header > div:not(.dm-call-actions){min-width:0;flex:1}
+.dm-conversation-header > div:not(.dm-call-actions) > strong,.dm-conversation-header > div:not(.dm-call-actions) > small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dm-conversation-header .dm-call-actions{display:flex;align-items:center;gap:4px;margin-left:auto;flex-shrink:0}
+.sc-app .dm-call-actions button{width:35px;height:35px;display:inline-flex;align-items:center;justify-content:center;padding:0;flex-shrink:0}
+.sc-app .dm-call-actions .dm-call-trigger{color:var(--sc-primary)}
+.sc-app .dm-call-actions .dm-call-trigger:disabled{opacity:.4}
+.dm-call-actions .dm-refresh{margin-left:0}
+@media(max-width:600px){.dm-conversation-header .dm-call-actions{gap:1px}.sc-app .dm-call-actions button{width:30px;height:32px}}

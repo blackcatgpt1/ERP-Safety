@@ -393,13 +393,21 @@ function Conversation({ peer, me, onBack, active = true }) {
           <strong>{peer.name}</strong>
           <small>Direct message · @{peer.username}</small>
         </div>
-        <button
-          className="dm-refresh"
-          onClick={() => refreshRef.current?.()}
-          title="Refresh messages"
-        >
-          <RefreshCw size={17} />
-        </button>
+        <div className="dm-call-actions">
+          <button type="button" className="dm-call-trigger" disabled={!callReady || callBusy}
+            title={callReady ? "โทรด้วยเสียง" : "เบราว์เซอร์ไม่รองรับระบบโทร"}
+            aria-label="โทรด้วยเสียง" onClick={() => startCall(peer,"voice")}>
+            <Phone size={19}/>
+          </button>
+          <button type="button" className="dm-call-trigger" disabled={!callReady || callBusy}
+            title={callReady ? "วิดีโอคอล" : "เบราว์เซอร์ไม่รองรับระบบโทร"}
+            aria-label="วิดีโอคอล" onClick={() => startCall(peer,"video")}>
+            <Video size={20}/>
+          </button>
+          <button type="button" className="dm-refresh" onClick={() => refreshRef.current?.()} title="Refresh messages" aria-label="Refresh messages">
+            <RefreshCw size={17}/>
+          </button>
+        </div>
       </header>
       {error && (
         <div className="dm-error" role="alert">

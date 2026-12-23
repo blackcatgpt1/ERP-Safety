@@ -158,3 +158,15 @@
 .sc-app .dm-call-actions .dm-call-trigger:disabled{opacity:.4}
 .dm-call-actions .dm-refresh{margin-left:0}
 @media(max-width:600px){.dm-conversation-header .dm-call-actions{gap:1px}.sc-app .dm-call-actions button{width:30px;height:32px}}
+
+/* Durable call events in direct conversations */
+.dm-call-record-wrap{display:flex;justify-content:flex-start;margin:0 0 18px}
+.dm-call-record-own{justify-content:flex-end}
+.dm-call-record{display:flex;align-items:center;gap:11px;min-width:210px;max-width:90%;padding:12px 15px;border:1px solid var(--sc-border);border-radius:12px;background:var(--sc-topbar);color:var(--sc-text)}
+.dm-call-record-icon{display:grid;place-items:center;flex:0 0 40px;height:40px;border-radius:11px;background:var(--sc-hover);color:var(--sc-muted)}
+.dm-call-completed .dm-call-record-icon{background:var(--sc-active);color:var(--sc-primary)}
+.dm-call-record-info{display:flex;flex-direction:column;gap:4px;min-width:0}
+.dm-call-record-info strong{font-size:13px;font-weight:650}
+.dm-call-record-info span,.dm-call-record-info time{font-size:11px;color:var(--sc-muted)}
+.dm-call-record-info .dm-call-duration{font-size:14px;color:var(--sc-text);font-weight:650}
+.dm-call-history-error{font-size:12px;color:var(--sc-muted);margin:0 0 10px}

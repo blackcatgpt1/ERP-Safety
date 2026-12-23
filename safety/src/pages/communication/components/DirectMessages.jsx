@@ -121,9 +121,33 @@ function locateNewBoundary(data, peerId, firstLoad, seen, highWater) {
     )?.id || null
   );
 }
+function CallRecord({record,me}){
+  const own=String(record.callerId)===String(me);
+  const video=record.kind==="video";
+  const completed=record.status==="ended" && record.acceptedAt!=null;
+  const status=completed?"การโทรเสร็จสิ้น":record.status==="declined"?"ปฏิเสธสาย":record.status==="missed"?"ไม่ได้รับสาย":"ยกเลิกการโทร";
+  const sec=Math.max(0,Math.floor(Number(record.durationSeconds)||0));
+  const hours=Math.floor(sec/3600),minutes=Math.floor((sec%3600)/60),remaining=sec%60;
+  const duration=(hours?hours+" ชม. ":"")+(minutes?minutes+" นาที ":"")+remaining+" วินาที";
+  const Icon=video?Video:Phone;
+  return <article className={"dm-call-record-wrap"+(own?" dm-call-record-own":"")}>
+    <div className={"dm-call-record"+(completed?" dm-call-completed":"")}>
+      <span className="dm-call-record-icon"><Icon size={21}/></span>
+      <div className="dm-call-record-info">
+        <strong>{status}</strong>
+        <span>{video?"วิดีโอคอล":"โทรด้วยเสียง"} · {own?"สายออก":"สายเข้า"}</span>
+        {completed&&<b className="dm-call-duration">{duration}</b>}
+        <time dateTime={record.endedAt}>{new Date(record.endedAt).toLocaleString("th-TH",{dateStyle:"short",timeStyle:"short"})}</time>
+      </div>
+    </div>
+  </article>;
+}
 function Conversation({ peer, me, onBack, active = true }) {
   const {startCall,busy:callBusy,ready:callReady}=useChatCalls();
   const [items, setItems] = useState([]);
+  const [callHistory,setCallHistory]=useState([]);
+  const [callHistoryLoading,setCallHistoryLoading]=useState(true);
+  const [callHistoryError,setCallHistoryError]=useState("");
   const [showGifPicker, setShowGifPicker] = useState(false);
   const [selectedGif, setSelectedGif] = useState(null);
   const giphyMessages = useGiphyMessages(items);
@@ -272,6 +296,31 @@ function Conversation({ peer, me, onBack, active = true }) {
       refreshRef.current = null;
     };
   }, [peer.id, active]);
+  useEffect(()=>{
+    if(!active)return;
+    const ctrl=new AbortController();
+    let timer,running=false,queued=false;
+    async function refreshHistory(){
+      if(ctrl.signal.aborted)return;
+      if(running){queued=true;return;}
+      running=true;clearTimeout(timer);
+      try{
+        const rows=await request("/calls/history/"+peer.id,{signal:ctrl.signal});
+        if(ctrl.signal.aborted)return;
+        const box=scroller.current;
+        shouldScroll.current=!box||box.scrollHeight-box.scrollTop-box.clientHeight<100;
+        setCallHistory(previous=>JSON.stringify(previous)===JSON.stringify(rows)?previous:rows);
+        setCallHistoryError("");
+      }catch(e){if(!ctrl.signal.aborted)setCallHistoryError(e.message);}
+      finally{
+        running=false;
+        if(!ctrl.signal.aborted){setCallHistoryLoading(false);if(queued){queued=false;refreshHistory();}else timer=setTimeout(refreshHistory,4000);}
+      }
+    }
+    refreshHistory();
+    window.addEventListener("safety-call-history-refresh",refreshHistory);
+    return ()=>{ctrl.abort();clearTimeout(timer);window.removeEventListener("safety-call-history-refresh",refreshHistory);};
+  },[peer.id,active]);
   useEffect(() => {
     if (!active) return;
     if (initialJump.current && dividerRef.current) {
@@ -279,7 +328,7 @@ function Conversation({ peer, me, onBack, active = true }) {
       dividerRef.current.scrollIntoView({ block: "start" });
     } else if (shouldScroll.current)
       last.current?.scrollIntoView({ block: "nearest" });
-  }, [items, newBoundary, active]);
+  }, [items, callHistory, newBoundary, active]);
   useEffect(() => {
     if (!active) return;
     let cancelled = false,
@@ -381,6 +430,10 @@ function Conversation({ peer, me, onBack, active = true }) {
     newBoundary === null
       ? -1
       : items.findIndex((item) => BigInt(item.id) >= BigInt(newBoundary));
+  const timeline=[
+    ...items.map((item,index)=>({item,index,at:item.createdAt})),
+    ...callHistory.map(call=>({call,at:call.endedAt}))
+  ].sort((a,b)=>new Date(a.at)-new Date(b.at));
   return (
     <section className="dm-conversation">
       <header className="dm-conversation-header">
@@ -404,7 +457,7 @@ function Conversation({ peer, me, onBack, active = true }) {
             aria-label="วิดีโอคอล" onClick={() => startCall(peer,"video")}>
             <Video size={20}/>
           </button>
-          <button type="button" className="dm-refresh" onClick={() => refreshRef.current?.()} title="Refresh messages" aria-label="Refresh messages">
+          <button type="button" className="dm-refresh" onClick={() => {refreshRef.current?.();window.dispatchEvent(new Event("safety-call-history-refresh"));}} title="Refresh messages" aria-label="Refresh messages">
             <RefreshCw size={17}/>
           </button>
         </div>
@@ -415,16 +468,18 @@ function Conversation({ peer, me, onBack, active = true }) {
         </div>
       )}
       <div className="dm-feed" ref={scroller}>
-        {loading ? (
+        {callHistoryError && <p className="dm-call-history-error" role="status">ไม่สามารถโหลดประวัติการโทร: {callHistoryError}</p>}
+        {loading || (callHistoryLoading && !items.length) ? (
           <p className="dm-muted">Loading messages…</p>
-        ) : !items.length && !error ? (
+        ) : !timeline.length && !error ? (
           <div className="dm-empty">
             <MessageCircle size={32} />
             <strong>Start a conversation</strong>
             <span>Send a message to {peer.name}.</span>
           </div>
         ) : null}
-        {items.map((item, index) => {
+        {timeline.map(({item,index,call}) => {
+          if(call)return <CallRecord key={"call:"+call.id} record={call} me={me}/>;
           const own = String(item.senderId) === me;
           const gif = !item.attachment ? parseGiphy(item.text) : null;
           return (

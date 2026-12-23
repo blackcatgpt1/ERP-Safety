@@ -48,7 +48,9 @@ export function CallProvider({accountId,children}){
   if(mounted.current)setError(message);
   if(notify&&c?.id){
    const action=c.phase==="incoming"||c.phase==="answering"?"decline":"end";
-   api(device.current,action,{id:c.id}).catch(()=>{});
+    api(device.current,action,{id:c.id}).then(()=>window.dispatchEvent(new Event("safety-call-history-refresh"))).catch(()=>{});
+  }else if(c?.id){
+    window.dispatchEvent(new Event("safety-call-history-refresh"));
   }
  }
  function valid(op){return mounted.current&&op===operation.current;}

@@ -41,16 +41,29 @@ function createCallRoutes(db=pool,authSession=authenticateSession){
  return async function callRoutes(req,res,path){
   if(!/^\/communication\/calls(?:\/|$)/.test(path))return false;
   try{
-   const action=path.split("/").at(-1);
-   if(req.method!=="POST"||!["config","invite","poll","accept","decline","end"].includes(action)||path!=="/communication/calls/"+action)throw fail(404,"Call endpoint not found");
+   const history=/^\/communication\/calls\/history\/([0-9]+)$/.exec(path);
+   const action=history?"history":path.split("/").at(-1);
+   if(history ? req.method!=="GET" : (req.method!=="POST"||!["config","invite","poll","accept","decline","end"].includes(action)||path!=="/communication/calls/"+action))throw fail(404,"Call endpoint not found");
    const auth=await authSession(req);
    if(!auth.success)throw fail(auth.statusCode||401,"Authentication required");
    if(!hasPermission(auth.user,"communication.view")||(action==="invite"&&!hasPermission(auth.user,"communication.create")))throw fail(403,"Permission denied");
    const me=String(auth.user.id);
    if(!userId(me))throw fail(401,"Authentication required");
    const origins=(process.env.AUTH_ALLOWED_ORIGINS||"http://127.0.0.1:3001,http://localhost:3001").split(",").map(v=>v.trim());
-   if(!origins.includes(req.headers.origin))throw fail(403,"Origin not allowed");
+   if(!history&&!origins.includes(req.headers.origin))throw fail(403,"Origin not allowed");
    if(!(await db.query("SELECT 1 FROM auth.users WHERE id=$1 AND is_active AND is_verified",[me])).rowCount)throw fail(403,"Account unavailable");
+   if(history){
+    const peer=history[1];
+    if(!userId(peer)||peer===me)throw fail(400,"Invalid recipient");
+    const result=await db.query(`SELECT id::text AS id,kind,status,caller_id::text AS "callerId",
+      callee_id::text AS "calleeId",created_at AS "createdAt",accepted_at AS "acceptedAt",ended_at AS "endedAt",
+      CASE WHEN accepted_at IS NOT NULL THEN GREATEST(0,FLOOR(EXTRACT(EPOCH FROM (ended_at-accepted_at))))::bigint END AS "durationSeconds"
+      FROM communication.direct_calls
+      WHERE ((caller_id=$1 AND callee_id=$2) OR (caller_id=$2 AND callee_id=$1))
+        AND status IN ('ended','declined','missed') AND ended_at IS NOT NULL
+      ORDER BY ended_at DESC,id DESC LIMIT 100`,[me,peer]);
+    send(res,200,{success:true,data:result.rows});return true;
+   }
    const input=await body(req);
    const device=input?.device, id=input?.id;
    if(!uuid.test(device||""))throw fail(400,"Invalid device");

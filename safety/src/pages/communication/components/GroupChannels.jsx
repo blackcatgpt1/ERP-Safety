@@ -26,6 +26,8 @@ import GifPicker, {parseGiphy, packGiphy, useGiphyMessages, GifMessage} from "./
 import "./DirectMessages.css";
 import EmojiPicker, {isSingleEmoji} from "./EmojiPicker";
 
+import { GroupActions, GroupDetailsPanel } from "./GroupDetailsPanel";
+
 const GROUP_FILE_ACCEPT = ".jpg,.jpeg,.png,.webp,.gif,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip,.7z,.webm,.mp4";
 
 async function request(path, options = {}) {
@@ -448,6 +450,7 @@ export function GroupConversation({ group, onBack, active: tabActive = true }) {
     pending = useRef(null),
     busy = useRef(false);
   const path = "/channels/" + group.id;
+  const [groupPanel,setGroupPanel] = useState(null);
   const [captureMode,setCaptureMode]=useState(null);
   const [media,setMedia]=useState(null);
   const [mediaPreview,setMediaPreview]=useState("");
@@ -629,7 +632,7 @@ export function GroupConversation({ group, onBack, active: tabActive = true }) {
           type="button"
           title="สมาชิก"
           aria-expanded={showMembers}
-          onClick={() => setShowMembers((v) => !v)}
+          onClick={() => { setGroupPanel(null); setShowMembers((v) => !v); }}
         >
           <Users size={19} />
           {memberCount}
@@ -641,6 +644,10 @@ export function GroupConversation({ group, onBack, active: tabActive = true }) {
         >
           <RefreshCw size={18} />
         </button>
+          {tabActive && <GroupActions onChoose={(choice) => {
+            setShowMembers(choice === "members");
+            setGroupPanel(choice === "members" ? null : choice);
+          }}/>}
         <button type="button" title="ปิดกลุ่ม" onClick={onBack}>
           <X size={19} />
         </button>
@@ -700,6 +707,9 @@ export function GroupConversation({ group, onBack, active: tabActive = true }) {
           })}
           <div ref={bottom} />
         </div>
+        {tabActive && groupPanel && <GroupDetailsPanel key={group.id+":"+groupPanel}
+          mode={groupPanel} path={path} request={request}
+          onClose={()=>setGroupPanel(null)}/>}
         {tabActive && showMembers && (
           <GroupMemberManager
             key={group.id}

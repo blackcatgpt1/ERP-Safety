@@ -49,7 +49,7 @@ function createChannelRoutes(db = pool, authenticate = authenticateSession) {
   return async function channelRoutes(req, res, path) {
     if (!/^\/communication\/channels(?:\/|$)/.test(path)) return false;
     const match =
-      /^\/communication\/channels\/([0-9]+)\/(messages|members|read|manage|file|files(?:\/[0-9]+)?)$/.exec(
+      /^\/communication\/channels\/([0-9]+)\/(messages|members|details|read|manage|file|files(?:\/[0-9]+)?)$/.exec(
         path,
       );
     const list = path === "/communication/channels";
@@ -60,7 +60,7 @@ function createChannelRoutes(db = pool, authenticate = authenticateSession) {
         !(list && ["GET", "POST"].includes(req.method)) &&
         !(
           match &&
-          ((req.method === "GET" && (["messages","members"].includes(match[2]) || match[2].startsWith("files/"))) ||
+          ((req.method === "GET" && (["messages","members","details","files"].includes(match[2]) || match[2].startsWith("files/"))) ||
             (["messages", "read", "manage", "file"].includes(match[2]) &&
               req.method === "POST"))
         )
@@ -213,6 +213,39 @@ function createChannelRoutes(db = pool, authenticate = authenticateSession) {
       );
       if (!allowed.rowCount) throw fail(404, "Channel unavailable");
 
+      if (match[2] === "details") {
+        const result = await db.query(
+          `SELECT ${fields}, COALESCE(NULLIF(TRIM(CONCAT_WS(' ',o.first_name,o.last_name)),''),o.username) AS "ownerName"
+           FROM communication.channels c LEFT JOIN auth.users o ON o.id=c.owner_id
+           WHERE c.id=$2 AND ${access}`, [me,id]);
+        if (!result.rowCount) throw fail(404, "Channel unavailable");
+        const group = result.rows[0];
+        send(res,200,{success:true,data:{...group,canEdit:group.ownerId===me && hasPermission(auth.user,"communication.edit")}});
+        return true;
+      }
+      if (match[2] === "files") {
+        const params = new URL(req.url,"http://localhost").searchParams;
+        const before = params.get("before");
+        const q = (params.get("q") || "").trim();
+        const type = params.get("type") || "all";
+        if ((before !== null && !validId(before)) || q.length > 200 || !["all","image","video","document"].includes(type))
+          throw fail(400,"Invalid file filter");
+        const result = await db.query(
+          `SELECT m.id::text AS id,a.file_name AS name,a.mime_type AS mime,a.size_bytes AS size,
+                  m.created_at AS "createdAt",COALESCE(NULLIF(TRIM(CONCAT_WS(' ',u.first_name,u.last_name)),''),u.username) AS "senderName"
+           FROM communication.channel_attachments a JOIN communication.channel_messages m ON m.id=a.message_id
+           JOIN communication.channels c ON c.id=m.channel_id LEFT JOIN auth.users u ON u.id=m.sender_id
+           WHERE m.channel_id=$2 AND ${access}
+             AND ($3::bigint IS NULL OR m.id < $3)
+             AND ($4='' OR strpos(lower(a.file_name),lower($4))>0)
+             AND ($5='all' OR ($5='image' AND a.mime_type LIKE 'image/%')
+               OR ($5='video' AND a.mime_type LIKE 'video/%')
+               OR ($5='document' AND a.mime_type NOT LIKE 'image/%' AND a.mime_type NOT LIKE 'video/%'))
+           ORDER BY m.id DESC LIMIT 41`, [me,id,before,q,type]);
+        const files=result.rows.slice(0,40);
+        send(res,200,{success:true,data:{files,nextCursor:result.rows.length>40 ? files[39].id : null}});
+        return true;
+      }
       if(match[2].startsWith("files/")){
         const messageId=match[2].split("/")[1];
         if(!validId(messageId))throw fail(400,"Invalid file identifier");
@@ -248,10 +281,10 @@ function createChannelRoutes(db = pool, authenticate = authenticateSession) {
         const input = await body(req);
         const action = input?.action;
         if (action === "delete" && !hasPermission(auth.user, "communication.delete")) throw fail(403, "Permission denied");
-        if (["add", "remove"].includes(action) && !hasPermission(auth.user, "communication.edit")) throw fail(403, "Permission denied");
+        if (["add", "remove", "update"].includes(action) && !hasPermission(auth.user, "communication.edit")) throw fail(403, "Permission denied");
         const userId = String(input?.userId || "");
 
-        if (!["add", "remove", "delete"].includes(action)) {
+        if (!["add", "remove", "delete", "update"].includes(action)) {
           throw fail(400, "Invalid action");
         }
 
@@ -285,6 +318,13 @@ function createChannelRoutes(db = pool, authenticate = authenticateSession) {
           }
 
           // ลบกลุ่ม
+          if (action === "update") {
+            const name = typeof input.name === "string" ? input.name.trim() : "";
+            const description = typeof input.description === "string" ? input.description.trim() : "";
+            if (!name || [...name].length>100 || /[<>"|@#\x00-\x1f]/.test(name) || [...description].length>500)
+              throw fail(400,"Invalid channel name or description");
+            await client.query("UPDATE communication.channels SET name=$1, description=$2 WHERE id=$3",[name,description,id]);
+          }
           if (action === "delete") {
             await client.query(
               `

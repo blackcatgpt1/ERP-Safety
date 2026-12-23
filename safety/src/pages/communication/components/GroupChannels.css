@@ -607,3 +607,24 @@
 .gc-composer .gc-media-pending .chat-media-video { width: 120px; max-height: 84px; }
 .gc-media-pending span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .gc-media-pending span small, .gc-media-pending span strong { display: block; }
+
+/* Member management */
+.gc-member-editor{width:310px}
+.gc-member-editor .gc-management-name{flex:1;min-width:0;overflow-wrap:anywhere}
+.gc-member-editor .gc-management-name strong{font-size:13px}
+.gc-member-editor .gc-owner-badge{font-size:11px;white-space:nowrap}
+.gc-member-mode,.gc-member-add{background:var(--sc-active);border-radius:10px;padding:12px;margin:12px 0;color:var(--sc-text)}
+.gc-member-mode strong{display:flex;gap:7px;align-items:center;font-size:13px}
+.gc-member-mode p{font-size:12px;line-height:1.6;margin:8px 0 12px}
+.gc-member-add h4{justify-content:flex-start;gap:6px;font-size:13px}
+.gc-member-search{display:flex;align-items:center;gap:7px;border:1px solid var(--sc-border);background:var(--sc-topbar);border-radius:7px;padding:7px 9px;margin:8px 0;color:var(--sc-muted)}
+.gc-member-search input{border:0;min-width:0;width:100%;background:transparent;font-size:12px;color:var(--sc-text)}
+.gc-member-add select{box-sizing:border-box;max-width:100%;width:100%;border:1px solid var(--sc-border);border-radius:7px;padding:8px;background:var(--sc-topbar);color:var(--sc-text);font:inherit;font-size:12px;margin-bottom:8px}
+.sc-app .gc-member-editor .gc-primary{width:100%;background:var(--sc-primary);color:white;padding:9px;font-size:12px}
+.gc-member-list-label{color:var(--sc-muted);font-size:12px;margin:12px 0 5px}
+.gc-member-notice{font-size:12px;padding:8px;border-radius:7px;background:var(--sc-active);color:var(--sc-text)}
+.sc-app .gc-member-editor .gc-remove-user{flex-shrink:0;min-width:27px;min-height:27px;color:#dc5353}
+.sc-app .gc-member-editor .gc-remove-user:hover{background:#e53b3b18}
+.gc-member-editor .gc-danger-zone{border-top:1px solid var(--sc-border);margin-top:18px;padding-top:12px}
+.sc-app .gc-member-editor .gc-danger-zone button{color:#dc5353}
+@media(max-width:768px){.gc-member-editor{width:min(310px,100%)}}

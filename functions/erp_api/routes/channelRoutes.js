@@ -281,10 +281,10 @@ function createChannelRoutes(db = pool, authenticate = authenticateSession) {
         const input = await body(req);
         const action = input?.action;
         if (action === "delete" && !hasPermission(auth.user, "communication.delete")) throw fail(403, "Permission denied");
-        if (["add", "remove", "update"].includes(action) && !hasPermission(auth.user, "communication.edit")) throw fail(403, "Permission denied");
+        if (["add", "remove", "update", "restrict"].includes(action) && !hasPermission(auth.user, "communication.edit")) throw fail(403, "Permission denied");
         const userId = String(input?.userId || "");
 
-        if (!["add", "remove", "delete", "update"].includes(action)) {
+        if (!["add", "remove", "delete", "update", "restrict"].includes(action)) {
           throw fail(400, "Invalid action");
         }
 
@@ -318,6 +318,19 @@ function createChannelRoutes(db = pool, authenticate = authenticateSession) {
           }
 
           // ลบกลุ่ม
+          if (action === "restrict") {
+            if (channel.scope === "organization") {
+              // Preserve access for existing verified accounts before switching scope.
+              await client.query(
+                `INSERT INTO communication.channel_members(channel_id,user_id)
+                 SELECT $1,id FROM auth.users WHERE is_active AND is_verified
+                 ON CONFLICT (channel_id,user_id) DO NOTHING`, [id]);
+              await client.query(
+                `DELETE FROM communication.channel_members cm WHERE cm.channel_id=$1
+                 AND NOT EXISTS (SELECT 1 FROM auth.users u WHERE u.id=cm.user_id AND u.is_active AND u.is_verified)`, [id]);
+              await client.query("UPDATE communication.channels SET scope='team' WHERE id=$1",[id]);
+            }
+          }
           if (action === "update") {
             const name = typeof input.name === "string" ? input.name.trim() : "";
             const description = typeof input.description === "string" ? input.description.trim() : "";
@@ -485,13 +498,13 @@ function createChannelRoutes(db = pool, authenticate = authenticateSession) {
             updated_at
         )
         SELECT
-            $1,
             $2,
+            $1,
             m.id,
             NOW()
-        FROM communication.channel_messages m
-        WHERE m.channel_id = $1
-          AND m.id = $3
+        FROM communication.channel_messages m JOIN communication.channels c ON c.id=m.channel_id
+        WHERE m.channel_id = $2
+          AND m.id = $3 AND ${access}
 
         ON CONFLICT (channel_id, user_id)
         DO UPDATE SET
@@ -503,7 +516,7 @@ function createChannelRoutes(db = pool, authenticate = authenticateSession) {
 
         RETURNING last_read_message_id::text AS "lastReadId"
     `,
-          [id, me, messageId],
+          [me, id, messageId],
         );
 
         if (!result.rowCount) {
@@ -520,16 +533,16 @@ function createChannelRoutes(db = pool, authenticate = authenticateSession) {
       if (match[2] === "members") {
         const result = await db.query(
           `SELECT u.id::text AS id,u.username,COALESCE(NULLIF(TRIM(CONCAT_WS(' ',u.first_name,u.last_name)),''),u.username) AS name
-              FROM auth.users u JOIN communication.channels c ON c.id=$1 WHERE u.is_active AND u.is_verified AND (c.scope='organization' OR EXISTS (SELECT 1 FROM communication.channel_members cm WHERE cm.channel_id=c.id AND cm.user_id=u.id)) ORDER BY name,u.id LIMIT 500`,
-          [id],
+              FROM auth.users u JOIN communication.channels c ON c.id=$2 WHERE ${access} AND u.is_active AND u.is_verified AND (c.scope='organization' OR EXISTS (SELECT 1 FROM communication.channel_members cm WHERE cm.channel_id=c.id AND cm.user_id=u.id)) ORDER BY name,u.id LIMIT 500`,
+          [me,id],
         );
         send(res, 200, { success: true, data: result.rows });
         return true;
       }
       if (req.method === "GET") {
         const result = await db.query(
-          `SELECT * FROM (SELECT ${mediaFields} FROM communication.channel_messages m JOIN auth.users u ON u.id=m.sender_id LEFT JOIN communication.channel_attachments a ON a.message_id=m.id WHERE m.channel_id=$1 ORDER BY m.id DESC LIMIT 100) t ORDER BY id::bigint`,
-          [id],
+          `SELECT * FROM (SELECT ${mediaFields} FROM communication.channel_messages m JOIN auth.users u ON u.id=m.sender_id LEFT JOIN communication.channel_attachments a ON a.message_id=m.id JOIN communication.channels c ON c.id=m.channel_id WHERE m.channel_id=$2 AND ${access} ORDER BY m.id DESC LIMIT 100) t ORDER BY id::bigint`,
+          [me,id],
         );
         send(res, 200, { success: true, data: result.rows });
         return true;
@@ -545,12 +558,12 @@ function createChannelRoutes(db = pool, authenticate = authenticateSession) {
       )
         throw fail(400, "Invalid message");
       await db.query(
-        `INSERT INTO communication.channel_messages(channel_id,sender_id,body,client_id) VALUES($1,$2,$3,$4) ON CONFLICT(channel_id,sender_id,client_id) DO NOTHING`,
-        [id, me, message, clientId],
+        `INSERT INTO communication.channel_messages(channel_id,sender_id,body,client_id) SELECT c.id,$1,$3,$4 FROM communication.channels c WHERE c.id=$2 AND ${access} ON CONFLICT(channel_id,sender_id,client_id) DO NOTHING`,
+        [me, id, message, clientId],
       );
       const result = await db.query(
-        `SELECT ${msgFields} FROM communication.channel_messages m JOIN auth.users u ON u.id=m.sender_id WHERE m.channel_id=$1 AND m.sender_id=$2 AND m.client_id=$3 AND m.body=$4`,
-        [id, me, clientId, message],
+        `SELECT ${msgFields} FROM communication.channel_messages m JOIN auth.users u ON u.id=m.sender_id JOIN communication.channels c ON c.id=m.channel_id WHERE m.channel_id=$2 AND m.sender_id=$1 AND m.client_id=$3 AND m.body=$4 AND ${access}`,
+        [me, id, clientId, message],
       );
       if (!result.rowCount) throw fail(409, "Message not saved");
       send(res, 200, { success: true, data: result.rows[0] });

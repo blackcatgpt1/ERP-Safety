@@ -42,7 +42,7 @@ async function request(path, options = {}) {
   });
   const json = await res.json().catch(() => null);
   if (!res.ok || !json?.success)
-    throw new Error(json?.message || "Unable to connect to channels");
+    throw Object.assign(new Error(json?.message || "Unable to connect to channels"), {status:res.status});
   return json.data;
 }
 export function useChannels() {
@@ -546,7 +546,12 @@ export function GroupConversation({ group, onBack, active: tabActive = true }) {
           setError("");
         }
       } catch (e) {
-        if (alive) setError(e.message);
+        if (alive) {
+          setError(e.message);
+          if ([401,403,404].includes(e.status)) {
+            setItems([]);setShowMembers(false);setGroupPanel(null);
+          }
+        }
       } finally {
         if (alive) {
           setLoading(false);
@@ -794,195 +799,104 @@ export function GroupConversation({ group, onBack, active: tabActive = true }) {
 }
 
 function GroupMemberManager({ group, me, onClose, onDeleted, onCountChange }) {
-  const [members, setMembers] = useState([]);
-  const [users, setUsers] = useState([]);
-  const [selectedUser, setSelectedUser] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  const [revision, setRevision] = useState(0);
+  const [members,setMembers]=useState([]);
+  const [users,setUsers]=useState([]);
+  const [details,setDetails]=useState(null);
+  const [selectedUser,setSelectedUser]=useState("");
+  const [search,setSearch]=useState("");
+  const [directorySearch,setDirectorySearch]=useState("");
+  const [loading,setLoading]=useState(true);
+  const [saving,setSaving]=useState(false);
+  const [error,setError]=useState("");
+  const [notice,setNotice]=useState("");
+  const [revision,setRevision]=useState(0);
+  const inFlight=useRef(false);
+  const isOwner=String(group.ownerId)===String(me);
+  const isPrivate=(details?.scope||group.scope)==="team";
+  const canEdit=details?.canEdit===true;
+  const path="/channels/"+group.id;
 
-  const isOwner = String(group.ownerId) === String(me);
-  const isPrivate = group.scope === "team";
-  const path = `/channels/${group.id}`;
-
-  useEffect(() => {
-    let alive = true;
-
-    async function load() {
-      setLoading(true);
-      setError("");
-
+  useEffect(()=>{
+    let alive=true;
+    const controller=new AbortController();
+    setLoading(true);setError("");
+    const options={signal:controller.signal};
+    async function load(){
       try {
-        const list = await request(path + "/members");
-
-        if (!alive) return;
-
-        setMembers(list);
-
-        if (isPrivate) {
-          onCountChange?.(list.length);
+        const [info,list]=await Promise.all([request(path+"/details",options),request(path+"/members",options)]);
+        if(!alive)return;
+        setDetails(info);setMembers(list);onCountChange?.(info.memberCount);
+        if(info.canEdit && info.scope==="team"){
+          const directory=await request("/users",options);
+          if(alive)setUsers(directory);
+        }else setUsers([]);
+      }catch(e){
+        if(alive && e.name!=="AbortError"){
+          setError(e.message);
+          if([401,403,404].includes(e.status)){setDetails(null);setMembers([]);setUsers([]);}
         }
-
-        if (isOwner && isPrivate) {
-          const directory = await request("/users");
-
-          if (alive) {
-            setUsers(directory);
-          }
-        }
-      } catch (e) {
-        if (alive) setError(e.message);
-      } finally {
-        if (alive) setLoading(false);
-      }
+      }finally{if(alive)setLoading(false);}
     }
-
     load();
+    return ()=>{alive=false;controller.abort();};
+  },[path,revision,onCountChange,group.scope,group.memberCount]);
 
-    return () => {
-      alive = false;
-    };
-  }, [path, isOwner, isPrivate, revision, onCountChange]);
-
-  async function manage(action, userId) {
-    if (saving) return;
-
-    setSaving(true);
-    setError("");
-
-    try {
-      await request(path + "/manage", {
-        method: "POST",
-        body: JSON.stringify({
-          action,
-          userId,
-        }),
-      });
-
+  async function manage(action,userId){
+    if(inFlight.current || (action!=="delete" && !canEdit))return;
+    inFlight.current=true;setSaving(true);setError("");setNotice("");
+    try{
+      await request(path+"/manage",{method:"POST",body:JSON.stringify({action,userId})});
       window.dispatchEvent(new Event("group-channels-changed"));
-
-      if (action === "delete") {
-        onDeleted();
-        return;
-      }
-
-      setSelectedUser("");
-      setRevision((v) => v + 1);
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setSaving(false);
-    }
+      window.dispatchEvent(new Event("group-unread-refresh"));
+      if(action==="delete"){onDeleted();return;}
+      setSelectedUser("");setDirectorySearch("");
+      setNotice(action==="restrict"?"เปิดการกำหนดสมาชิกแล้ว":action==="add"?"เพิ่มสมาชิกสำเร็จ":"นำสมาชิกออกสำเร็จ");
+      setRevision(n=>n+1);
+    }catch(e){setError(e.message);}
+    finally{inFlight.current=false;setSaving(false);}
   }
+  function matches(user,q){
+    return (String(user.name||"")+" "+String(user.username||"")).toLowerCase().includes(q.trim().toLowerCase());
+  }
+  const availableUsers=users.filter(u=>!members.some(m=>String(m.id)===String(u.id)) && matches(u,directorySearch));
+  const visibleMembers=members.filter(m=>matches(m,search));
 
-  const availableUsers = users.filter(
-    (user) => !members.some((member) => String(member.id) === String(user.id)),
-  );
-
-  return (
-    <aside className="gc-member-panel gc-management">
-      <h4>
-        สมาชิกกลุ่ม
-        <button type="button" onClick={onClose}>
-          <X size={18} />
-        </button>
-      </h4>
-
-      {error && <p className="gc-error">{error}</p>}
-
-      {loading && <small>กำลังโหลดสมาชิก...</small>}
-
-      {members.map((member) => {
-        const owner = String(member.id) === String(group.ownerId);
-
-        return (
-          <div className="gc-management-member" key={member.id}>
-            <UserAvatar userId={member.id} name={member.name} size={35} />
-
-            <span className="gc-management-name">
-              <strong>{member.name}</strong>
-              <small>@{member.username}</small>
-            </span>
-
-            {owner ? (
-              <span className="gc-owner-badge">Owner</span>
-            ) : isOwner && isPrivate ? (
-              <button
-                type="button"
-                className="gc-remove-user"
-                disabled={saving}
-                title="นำสมาชิกออก"
-                onClick={() => {
-                  if (window.confirm(`นำ ${member.name} ออกจากกลุ่ม?`)) {
-                    manage("remove", member.id);
-                  }
-                }}
-              >
-                <X size={16} />
-              </button>
-            ) : null}
-          </div>
-        );
-      })}
-
-      {isOwner && isPrivate && (
-        <section className="gc-add-member">
-          <h4>เพิ่มสมาชิก</h4>
-
-          <select
-            value={selectedUser}
-            disabled={saving || loading}
-            onChange={(e) => setSelectedUser(e.target.value)}
-          >
-            <option value="">เลือกผู้ใช้งาน</option>
-
-            {availableUsers.map((user) => (
-              <option key={user.id} value={user.id}>
-                {user.name} (@{user.username})
-              </option>
-            ))}
-          </select>
-
-          <button
-            type="button"
-            className="gc-primary"
-            disabled={!selectedUser || saving || loading}
-            onClick={() => manage("add", selectedUser)}
-          >
-            <Plus size={16} />
-            เพิ่มสมาชิก
-          </button>
-        </section>
-      )}
-
-      {!isPrivate && (
-        <p className="gc-org-note">
-          กลุ่มองค์กรเปิดให้ผู้ใช้ที่ยืนยันแล้วทุกคนเข้าถึง
-        </p>
-      )}
-
-      {isOwner && (
-        <section className="gc-danger-zone">
-          <button
-            type="button"
-            disabled={saving}
-            onClick={() => {
-              if (
-                window.confirm(
-                  `ยืนยันลบกลุ่ม ${group.name} และประวัติข้อความทั้งหมด?`,
-                )
-              ) {
-                manage("delete");
-              }
-            }}
-          >
-            ลบกลุ่มสนทนา
-          </button>
-
-          <small>ไม่สามารถกู้คืนข้อความหลังจากลบได้</small>
-        </section>
-      )}
-    </aside>
-  );
+  return <aside className="gc-member-panel gc-management gc-member-editor">
+    <h4><span>สมาชิกกลุ่ม</span><button type="button" aria-label="ปิด" onClick={onClose}><X size={18}/></button></h4>
+    {error && <p className="gc-error" role="alert">{error}</p>}
+    {notice && <p className="gc-member-notice" role="status">{notice}</p>}
+    {loading && <small>กำลังโหลดข้อมูล...</small>}
+    {!isPrivate && <section className="gc-member-mode">
+      <strong><Globe size={17}/> แชนแนลองค์กร</strong>
+      <p>สมาชิกคือผู้ใช้ที่เปิดใช้งานและยืนยันบัญชีแล้วทุกคน</p>
+      {canEdit && <button type="button" className="gc-primary" disabled={saving||loading} onClick={()=>{
+        if(window.confirm("เปลี่ยนเป็นกลุ่มที่กำหนดสมาชิกเองหรือไม่? สมาชิกที่ใช้งานอยู่และประวัติแชทจะยังคงอยู่ ผู้ใช้ใหม่จะไม่เข้ากลุ่มอัตโนมัติ"))manage("restrict");
+      }}><Lock size={16}/> กำหนดสมาชิกเอง</button>}
+    </section>}
+    {isPrivate && canEdit && <section className="gc-member-add">
+      <h4><Plus size={17}/> เพิ่มสมาชิก</h4>
+      <label className="gc-member-search"><Search size={16}/><input placeholder="ค้นหาผู้ใช้ที่จะเพิ่ม" aria-label="ค้นหาผู้ใช้ที่จะเพิ่ม" value={directorySearch} onChange={e=>{setDirectorySearch(e.target.value);setSelectedUser("");}} disabled={loading||saving}/></label>
+      <select aria-label="เลือกสมาชิกใหม่" value={selectedUser} disabled={saving||loading} onChange={e=>setSelectedUser(e.target.value)}>
+        <option value="">{availableUsers.length?"เลือกผู้ใช้":"ไม่มีผู้ใช้ที่สามารถเพิ่มได้"}</option>
+        {availableUsers.map(u=><option key={u.id} value={u.id}>{u.name} (@{u.username})</option>)}
+      </select>
+      <button type="button" className="gc-primary" disabled={!selectedUser||saving||loading} onClick={()=>manage("add",selectedUser)}><Plus size={16}/> เพิ่มสมาชิก</button>
+    </section>}
+    <label className="gc-member-search"><Search size={16}/><input placeholder="ค้นหาสมาชิกในกลุ่ม" aria-label="ค้นหาสมาชิกในกลุ่ม" value={search} onChange={e=>setSearch(e.target.value)}/></label>
+    <p className="gc-member-list-label">สมาชิก {details?.memberCount ?? members.length} คน</p>
+    {!loading && !visibleMembers.length && <small>ไม่พบสมาชิก</small>}
+    {visibleMembers.map(member=>{
+      const owner=String(member.id)===String(group.ownerId);
+      return <div className="gc-management-member" key={member.id}>
+        <UserAvatar userId={member.id} name={member.name} size={35}/>
+        <span className="gc-management-name"><strong>{member.name}</strong><small>@{member.username}</small></span>
+        {owner?<span className="gc-owner-badge">Owner</span>:canEdit && isPrivate?<button type="button" className="gc-remove-user" disabled={saving||loading} title="นำสมาชิกออก" aria-label={"นำ "+member.name+" ออกจากกลุ่ม"} onClick={()=>{
+          if(window.confirm("นำ "+member.name+" ออกจากกลุ่มหรือไม่? ผู้ใช้นี้จะไม่สามารถเปิดกลุ่มหรือไฟล์ในกลุ่มได้อีก"))manage("remove",member.id);
+        }}><X size={16}/></button>:null}
+      </div>;
+    })}
+    {isOwner && <section className="gc-danger-zone"><button type="button" disabled={saving||loading} onClick={()=>{
+      if(window.confirm("ยืนยันการลบกลุ่ม "+group.name+" และข้อความทั้งหมดหรือไม่?"))manage("delete");
+    }}>ลบกลุ่ม</button><small>การลบกลุ่มไม่สามารถย้อนกลับได้</small></section>}
+  </aside>;
 }

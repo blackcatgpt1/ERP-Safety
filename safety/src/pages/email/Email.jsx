@@ -2,6 +2,7 @@ import AppWorkspace from "../../layouts/AppWorkspace";
 
 import { useState } from "react";
 
+
 import {
     Mail,
     Inbox,
@@ -100,6 +101,7 @@ export default function EmailPage() {
     const [message, setMessage] = useState("");
     const [settings, setSettings] = useState(initialSettings);
     const [page, setPage] = useState(1);
+    const [sending, setSending] = useState(false);
 
     const selected = emails.find(
         (email) => email.id === selectedId
@@ -286,40 +288,132 @@ export default function EmailPage() {
 
     }
 
-    function sendEmail(event) {
+    async function sendEmail(event) {
 
-        event.preventDefault();
+    event.preventDefault();
 
-        if (!compose.to.trim()) {
-            notify("กรุณาระบุอีเมลผู้รับ");
-            return;
-        }
+    if (sending) return;
 
-        const recipients = [
-            compose.to,
-            compose.cc,
-            compose.bcc,
-        ]
-            .flatMap((value) => value.split(/[,;]/))
-            .map((value) => value.trim())
-            .filter(Boolean);
+    if (!compose.to.trim()) {
+        notify("กรุณาระบุอีเมลผู้รับ");
+        return;
+    }
 
-        const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const recipients = [
+        compose.to,
+        compose.cc,
+        compose.bcc,
+    ]
+        .flatMap((value) => (value || "").split(/[,;]/))
+        .map((value) => value.trim())
+        .filter(Boolean);
 
-        if (recipients.some((value) => !validEmail.test(value))) {
-            notify("กรุณาตรวจสอบรูปแบบอีเมลผู้รับ");
-            return;
-        }
+    const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-        saveEmail("outbox");
+    if (recipients.some((value) => !validEmail.test(value))) {
+        notify("กรุณาตรวจสอบรูปแบบอีเมลผู้รับ");
+        return;
+    }
 
-        navigateTo("outbox");
+    if (compose.attachments?.length) {
+        notify("ระบบยังไม่รองรับการส่งไฟล์แนบ");
+        return;
+    }
 
-        notify(
-            "สร้างรายการใน Outbox แล้ว ยังไม่ได้ส่งอีเมลจริง"
+    setSending(true);
+
+    try {
+
+        const response = await fetch(
+            "/server/erp_api/mail/send",
+            {
+                method: "POST",
+
+                credentials: "include",
+
+                headers: {
+                    "Content-Type": "application/json",
+                },
+
+                body: JSON.stringify({
+                    to: compose.to,
+                    cc: compose.cc || "",
+                    bcc: compose.bcc || "",
+                    subject: compose.subject || "",
+                    body: compose.body || "",
+                }),
+            }
         );
 
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            notify(
+                result.message ||
+                "ไม่สามารถส่งอีเมลได้"
+            );
+
+            return;
+        }
+
+        if (result.warning) {
+            closeCompose();
+            notify(result.warning);
+            return;
+        }
+
+        closeCompose();
+
+        navigateTo("sent");
+
+        notify("ระบบรับคำขอส่งอีเมลสำเร็จแล้ว");
+
+        try {
+
+            const mailResponse = await fetch(
+                "/server/erp_api/mail/messages",
+                {
+                    credentials: "include",
+                    cache: "no-store",
+                }
+            );
+
+            const mailResult = await mailResponse.json();
+
+            if (
+                mailResponse.ok &&
+                mailResult.success &&
+                Array.isArray(mailResult.data)
+            ) {
+                setEmails(
+                    mailResult.data.map((email) => ({
+                        ...email,
+                        attachments: email.attachments || [],
+                    }))
+                );
+            } else {
+                notify("ส่งอีเมลแล้ว แต่โหลดประวัติไม่สำเร็จ");
+            }
+
+        } catch {
+            notify("ส่งอีเมลแล้ว แต่โหลดประวัติไม่สำเร็จ");
+        }
+
+    } catch (error) {
+
+        console.error("Send email error:", error);
+
+        notify(
+            "ไม่สามารถยืนยันผลการส่งได้ กรุณาตรวจสอบ Resend ก่อนส่งซ้ำ"
+        );
+
+    } finally {
+
+        setSending(false);
+
     }
+
+}
 
     /* =========================================
        EMAIL ACTIONS
@@ -1603,9 +1697,10 @@ export default function EmailPage() {
 
                                 <button
                                     className="em-primary"
+                                    disabled={sending}
                                     type="submit"
                                 >
-                                    <Send size={17} />
+                                    {sending ? "Sending..." : "Send"}
                                     Queue (Demo)
                                 </button>
 

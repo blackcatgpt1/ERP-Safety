@@ -3,8 +3,12 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { CurrentUserAvatar } from "../../components/UserAvatar";
 import { useAuth } from "../../contexts/AuthContext";
 import { useChatTabs } from "./components/useChatTabs";
-import { useConversationPins, conversationPinKey } from "./components/useConversationPins";
+import {
+  useConversationPins,
+  conversationPinKey,
+} from "./components/useConversationPins";
 import ConversationPinMenu from "./components/ConversationPinMenu";
+import ProfilePanel from "./components/ProfilePanel";
 
 import {
   MessageSquare,
@@ -36,15 +40,19 @@ import {
   Copy,
 } from "lucide-react";
 
-import ChatSettings, {
-  defaultSettings,
-} from "./settings/ChatSettings";
+import ChatSettings, { defaultSettings } from "./settings/ChatSettings";
 
 import "./Communication.css";
-import DirectMessages from "./components/DirectMessages";
+import DirectMessages, { Conversation } from "./components/DirectMessages";
 import { CallProvider } from "./components/ChatCalls";
-import {useChannels,useChannelUnread,ChannelList,CreateChannel,GroupConversation} from "./components/GroupChannels";
-import {useChatUnread,UnreadBadge} from "../../contexts/ChatUnreadContext";
+import {
+  useChannels,
+  useChannelUnread,
+  ChannelList,
+  CreateChannel,
+  GroupConversation,
+} from "./components/GroupChannels";
+import { useChatUnread, UnreadBadge } from "../../contexts/ChatUnreadContext";
 
 const initialRooms = [
   {
@@ -150,96 +158,196 @@ function saveStorage(key, value) {
 
 export default function Communication() {
   const { user } = useAuth();
-  return <CallProvider key={String(user?.id || "signed-out")} accountId={user?.id}><ChatWorkspace accountId={user?.id} /></CallProvider>;
+  return (
+    <CallProvider key={String(user?.id || "signed-out")} accountId={user?.id}>
+      <ChatWorkspace accountId={user?.id} />
+    </CallProvider>
+  );
 }
 
-function ChatWorkspace({accountId}) {
+function ChatWorkspace({ accountId }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const {total:unreadTotal,counts:dmUnread}=useChatUnread();
-  const {tabs:serverTabs, selected, open:openServerTab, close:closeServerTab, clearSelection, savedMode, rememberMode}=useChatTabs(accountId);
-  const groupUnread=useChannelUnread();
-  const {pins,toggle:toggleConversationPin}=useConversationPins(accountId);
-  const isPinned=(kind,id)=>pins.includes(conversationPinKey(kind,id));
-  const [directory,setDirectory]=useState([]);
-  const [pinnedKey,setPinnedKey]=useState(null);
+  const { total: unreadTotal, counts: dmUnread } = useChatUnread();
+  const { user } = useAuth();
+  const {
+    tabs: serverTabs,
+    selected,
+    open: openServerTab,
+    close: closeServerTab,
+    clearSelection,
+    savedMode,
+    rememberMode,
+  } = useChatTabs(accountId);
+  const groupUnread = useChannelUnread();
+  const { pins, toggle: toggleConversationPin } =
+    useConversationPins(accountId);
+  const isPinned = (kind, id) => pins.includes(conversationPinKey(kind, id));
+  const [directory, setDirectory] = useState([]);
+  const [pinnedKey, setPinnedKey] = useState(null);
   const bottomRef = useRef(null);
 
+  const settingsKey = `safety-chat-settings:${accountId ?? "guest"}`;
   const [settings, setSettings] = useState(() => ({
     ...defaultSettings,
-    ...loadStorage("safety-chat-settings", {}),
+    ...loadStorage(settingsKey, {}),
   }));
 
   const [rooms, setRooms] = useState(() =>
-    loadStorage("safety-chat-rooms", initialRooms)
+    loadStorage("safety-chat-rooms", initialRooms),
   );
 
   const [messages, setMessages] = useState(() =>
-    loadStorage("safety-chat-messages", {})
+    loadStorage("safety-chat-messages", {}),
   );
 
   const [activeRoomId, setActiveRoomId] = useState(null);
   const [openTabs, setOpenTabs] = useState([]);
   const [replyTo, setReplyTo] = useState(null);
-  const [saved, setSaved] = useState(() => loadStorage("safety-chat-saved", []));
+  const [saved, setSaved] = useState(() =>
+    loadStorage("safety-chat-saved", []),
+  );
   const [drafts, setDrafts] = useState({});
   const [jumpId, setJumpId] = useState(null);
   const composerRef = useRef(null);
-  const [activeMenu, setActiveMenu] = useState(() => ["dm","inbox"].some(key=>new URLSearchParams(location.search).has(key)) ? "users" : savedMode);
+  const [activeMenu, setActiveMenu] = useState(() =>
+    ["dm", "inbox"].some((key) => new URLSearchParams(location.search).has(key))
+      ? "users"
+      : savedMode,
+  );
   useEffect(() => {
-    if (["dm","inbox"].some(key=>new URLSearchParams(location.search).has(key))) {
+    if (
+      ["dm", "inbox"].some((key) =>
+        new URLSearchParams(location.search).has(key),
+      )
+    ) {
       setActiveMenu("users");
       setShowDetails(false);
     }
   }, [location.key, location.search]);
 
-  useEffect(()=>{rememberMode(activeMenu);},[activeMenu,rememberMode]);
+  useEffect(() => {
+    rememberMode(activeMenu);
+  }, [activeMenu, rememberMode]);
 
   const [search, setSearch] = useState("");
   const [globalSearch, setGlobalSearch] = useState("");
   const message = drafts[activeRoomId] || "";
   function setMessage(value) {
     if (!activeRoomId) return;
-    setDrafts(previous => ({
+    setDrafts((previous) => ({
       ...previous,
-      [activeRoomId]: typeof value === "function" ? value(previous[activeRoomId] || "") : value,
+      [activeRoomId]:
+        typeof value === "function"
+          ? value(previous[activeRoomId] || "")
+          : value,
     }));
   }
 
   const [showDetails, setShowDetails] = useState(false);
-  const [showCreateChannel,setShowCreateChannel]=useState(false);
-  const {groups,error:channelError,refresh:refreshChannels}=useChannels();
-  const selectedChannel=serverTabs.find(t=>t.kind==="group" && t.key===selected.group)?.room || null;
-  const pinnedTab=activeMenu==="pinned" ? serverTabs.find(t=>t.key===pinnedKey) : null;
-  const dmMode=activeMenu==="users" || pinnedTab?.kind==="dm";
-  const groupMode=(!!selectedChannel && ["chat","channels"].includes(activeMenu)) || pinnedTab?.kind==="group";
-  const activeServerKey=pinnedTab?.key || (dmMode ? selected.dm : groupMode ? selected.group : null);
-  const legacyMode=!dmMode && !groupMode && activeMenu!=="pinned";
-  const pinnedItems=pins.map(key=>{
-    const separator=key.indexOf(":");
-    const kind=key.slice(0,separator), id=key.slice(separator+1);
-    const room=(kind==="dm"?directory:groups).find(item=>String(item.id)===id);
-    return {key,kind,id,room};
-  }).filter(item=>item.room ? item.room.name.toLowerCase().includes(search.trim().toLowerCase()) : !search.trim());
+  const [showCreateChannel, setShowCreateChannel] = useState(false);
+  const {
+    groups,
+    error: channelError,
+    refresh: refreshChannels,
+  } = useChannels();
+  const selectedChannel =
+    serverTabs.find((t) => t.kind === "group" && t.key === selected.group)
+      ?.room || null;
+  const pinnedTab =
+    activeMenu === "pinned"
+      ? serverTabs.find((t) => t.key === pinnedKey)
+      : null;
+  const dmMode = activeMenu === "users" || pinnedTab?.kind === "dm";
+  const groupMode =
+    (!!selectedChannel && ["chat", "channels"].includes(activeMenu)) ||
+    pinnedTab?.kind === "group";
+  const activeServerKey =
+    pinnedTab?.key ||
+    (dmMode ? selected.dm : groupMode ? selected.group : null);
+  const [windowKeys, setWindowKeys] = useState([]);
+  const [minimized, setMinimized] = useState([]);
+  const [maximized, setMaximized] = useState(null);
+  const multi = settings.chatLayout === "multi" && Boolean(activeServerKey);
+  useEffect(() => {
+    if (!activeServerKey) return;
+    setWindowKeys(previous => [...previous.filter(k => k !== activeServerKey), activeServerKey].slice(-3));
+    setMinimized(previous => previous.filter(k => k !== activeServerKey));
+    setMaximized(previous => previous === activeServerKey ? previous : null);
+  }, [activeServerKey]);
+  useEffect(() => {
+    const toggle = event => {
+      if (event.altKey && event.key === "Enter" && !event.repeat) {
+        event.preventDefault();
+        setSettings(previous => ({...previous, chatLayout: previous.chatLayout === "multi" ? "single" : "multi"}));
+      }
+    };
+    window.addEventListener("keydown", toggle);
+    return () => window.removeEventListener("keydown", toggle);
+  }, []);
+  const windowTabs = [...new Set([...windowKeys, activeServerKey])].slice(-3)
+    .map(key => serverTabs.find(tab => tab.key === key)).filter(Boolean);
+  const visibleWindows = windowTabs.filter(tab => !minimized.includes(tab.key));
+  const expanded = visibleWindows.some(tab => tab.key === maximized) ? maximized : null;
+  const legacyMode = !dmMode && !groupMode && activeMenu !== "pinned";
+  const pinnedItems = pins
+    .map((key) => {
+      const separator = key.indexOf(":");
+      const kind = key.slice(0, separator),
+        id = key.slice(separator + 1);
+      const room = (kind === "dm" ? directory : groups).find(
+        (item) => String(item.id) === id,
+      );
+      return { key, kind, id, room };
+    })
+    .filter((item) =>
+      item.room
+        ? item.room.name.toLowerCase().includes(search.trim().toLowerCase())
+        : !search.trim(),
+    );
 
-  function openPinned(kind,room){
-    openServerTab(kind,room);
-    setPinnedKey(conversationPinKey(kind,room.id));
+  function openPinned(kind, room) {
+    openServerTab(kind, room);
+    setPinnedKey(conversationPinKey(kind, room.id));
     setActiveMenu("pinned");
-    setShowDetails(false);setShowSidebar(false);setGlobalSearch("");
+    setShowDetails(false);
+    setShowSidebar(false);
+    setGlobalSearch("");
   }
-  function openChannel(group){
-    openServerTab("group",group);setActiveMenu("channels");setShowDetails(false);setShowSidebar(false);setGlobalSearch("");
+  function openChannel(group) {
+    openServerTab("group", group);
+    setActiveMenu("channels");
+    setShowDetails(false);
+    setShowSidebar(false);
+    setGlobalSearch("");
   }
-  const openDirect=useCallback(person=>{
-    openServerTab("dm",person);setActiveMenu("users");setShowDetails(false);setShowSidebar(false);setGlobalSearch("");
-  },[openServerTab]);
-  function closeConversation(tab){
+  const openDirect = useCallback(
+    (person) => {
+      openServerTab("dm", person);
+      setActiveMenu("users");
+      setShowDetails(false);
+      setShowSidebar(false);
+      setGlobalSearch("");
+    },
+    [openServerTab],
+  );
+  function closeConversation(tab) {
     closeServerTab(tab.key);
-    if(pinnedKey===tab.key) {setPinnedKey(null);setShowSidebar(true);}
-    if(tab.kind==="group" && activeServerKey===tab.key) setShowSidebar(true);
+    setWindowKeys(previous => previous.filter(k => k !== tab.key));
+    setMinimized(previous => previous.filter(k => k !== tab.key));
+    setMaximized(previous => previous === tab.key ? null : previous);
+    if (pinnedKey === tab.key) {
+      setPinnedKey(null);
+      setShowSidebar(true);
+    }
+    if (tab.kind === "group" && activeServerKey === tab.key)
+      setShowSidebar(true);
   }
-  function createdChannel(group){setShowCreateChannel(false);openChannel(group);refreshChannels();}
+  function createdChannel(group) {
+    setShowCreateChannel(false);
+    openChannel(group);
+    refreshChannels();
+  }
   const [showEmoji, setShowEmoji] = useState(false);
   const [showSidebar, setShowSidebar] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
@@ -247,35 +355,29 @@ function ChatWorkspace({accountId}) {
 
   const [settingsTab, setSettingsTab] = useState("appearance");
 
-  const [systemDark, setSystemDark] = useState(() =>
-    window.matchMedia("(prefers-color-scheme: dark)").matches
+  const [systemDark, setSystemDark] = useState(
+    () => window.matchMedia("(prefers-color-scheme: dark)").matches,
   );
 
-  const activeRoom =
-    rooms.find((room) => room.id === activeRoomId) || null;
+  const activeRoom = rooms.find((room) => room.id === activeRoomId) || null;
 
-  const currentMessages = activeRoom
-    ? messages[activeRoom.id] || []
-    : [];
+  const currentMessages = activeRoom ? messages[activeRoom.id] || [] : [];
 
   const isLightTheme =
-    settings.theme === "light" ||
-    (settings.theme === "system" && !systemDark);
+    settings.theme === "light" || (settings.theme === "system" && !systemDark);
 
   const profileInitial =
     settings.displayName?.trim().charAt(0).toUpperCase() || "S";
 
-  const availableRooms = rooms.filter(
-    (room) => !room.archived
-  );
+  const availableRooms = rooms.filter((room) => !room.archived);
 
   /* =========================
      STORAGE
   ========================= */
 
   useEffect(() => {
-    saveStorage("safety-chat-settings", settings);
-  }, [settings]);
+    saveStorage(settingsKey, settings);
+  }, [settingsKey, settings]);
 
   useEffect(() => {
     saveStorage("safety-chat-rooms", rooms);
@@ -291,7 +393,9 @@ function ChatWorkspace({accountId}) {
 
   useEffect(() => {
     if (!jumpId) return;
-    document.getElementById("sc-msg-" + jumpId)?.scrollIntoView({ block: "center" });
+    document
+      .getElementById("sc-msg-" + jumpId)
+      ?.scrollIntoView({ block: "center" });
     const timer = setTimeout(() => setJumpId(null), 1600);
     return () => clearTimeout(timer);
   }, [jumpId, activeRoomId]);
@@ -301,9 +405,7 @@ function ChatWorkspace({accountId}) {
   ========================= */
 
   useEffect(() => {
-    const media = window.matchMedia(
-      "(prefers-color-scheme: dark)"
-    );
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
 
     function handleThemeChange(event) {
       setSystemDark(event.matches);
@@ -333,10 +435,7 @@ function ChatWorkspace({accountId}) {
 
   useEffect(() => {
     function handleShortcut(event) {
-      if (
-        (event.ctrlKey || event.metaKey) &&
-        event.key.toLowerCase() === "k"
-      ) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
 
         document.getElementById("scGlobalSearch")?.focus();
@@ -386,7 +485,9 @@ function ChatWorkspace({accountId}) {
     clearSelection("group");
     setActiveMenu("chat");
     setActiveRoomId(room.id);
-    setOpenTabs(previous => previous.includes(room.id) ? previous : [...previous, room.id]);
+    setOpenTabs((previous) =>
+      previous.includes(room.id) ? previous : [...previous, room.id],
+    );
     setShowSidebar(false);
     setGlobalSearch("");
     setReplyTo(null);
@@ -394,7 +495,7 @@ function ChatWorkspace({accountId}) {
   }
 
   function closeTab(roomId) {
-    const remaining = openTabs.filter(id => id !== roomId);
+    const remaining = openTabs.filter((id) => id !== roomId);
     setOpenTabs(remaining);
     if (activeRoomId === roomId) {
       setActiveRoomId(remaining.at(-1) || null);
@@ -409,7 +510,7 @@ function ChatWorkspace({accountId}) {
   }
 
   function goToMessage(roomId, itemId) {
-    const room = rooms.find(r => r.id === roomId && !r.archived);
+    const room = rooms.find((r) => r.id === roomId && !r.archived);
     if (!room) return;
     openRoom(room);
     setJumpId(itemId);
@@ -418,20 +519,26 @@ function ChatWorkspace({accountId}) {
   function toggleSaved(itemId) {
     if (!activeRoom) return;
     const key = activeRoom.id + ":" + itemId;
-    setSaved(previous => previous.includes(key)
-      ? previous.filter(value => value !== key) : [...previous, key]);
+    setSaved((previous) =>
+      previous.includes(key)
+        ? previous.filter((value) => value !== key)
+        : [...previous, key],
+    );
   }
 
   function toggleReaction(itemId, emoji) {
     if (!activeRoom || activeRoom.archived) return;
-    setMessages(previous => ({
+    setMessages((previous) => ({
       ...previous,
-      [activeRoom.id]: (previous[activeRoom.id] || []).map(item => {
+      [activeRoom.id]: (previous[activeRoom.id] || []).map((item) => {
         if (item.id !== itemId) return item;
         const reactions = item.reactions || [];
-        return { ...item, reactions: reactions.includes(emoji)
-          ? reactions.filter(value => value !== emoji)
-          : [...reactions, emoji] };
+        return {
+          ...item,
+          reactions: reactions.includes(emoji)
+            ? reactions.filter((value) => value !== emoji)
+            : [...reactions, emoji],
+        };
       }),
     }));
   }
@@ -448,8 +555,8 @@ function ChatWorkspace({accountId}) {
               ...room,
               pinned: !room.pinned,
             }
-          : room
-      )
+          : room,
+      ),
     );
   }
 
@@ -463,8 +570,8 @@ function ChatWorkspace({accountId}) {
               ...room,
               ...changes,
             }
-          : room
-      )
+          : room,
+      ),
     );
   }
 
@@ -476,8 +583,8 @@ function ChatWorkspace({accountId}) {
               ...room,
               archived: false,
             }
-          : room
-      )
+          : room,
+      ),
     );
   }
 
@@ -485,16 +592,14 @@ function ChatWorkspace({accountId}) {
     if (!activeRoom) return;
 
     const confirmed = window.confirm(
-      `ต้องการลบห้อง "${activeRoom.name}" และข้อความทั้งหมดหรือไม่?`
+      `ต้องการลบห้อง "${activeRoom.name}" และข้อความทั้งหมดหรือไม่?`,
     );
 
     if (!confirmed) return;
 
     const roomId = activeRoom.id;
 
-    setRooms((previous) =>
-      previous.filter((room) => room.id !== roomId)
-    );
+    setRooms((previous) => previous.filter((room) => room.id !== roomId));
 
     setMessages((previous) => {
       const next = { ...previous };
@@ -522,8 +627,7 @@ function ChatWorkspace({accountId}) {
 
     const item = {
       id: crypto.randomUUID(),
-      sender:
-        settings.displayName?.trim() || "Safety ERP User",
+      sender: settings.displayName?.trim() || "Safety ERP User",
       text: text.slice(0, 4000),
       createdAt: new Date().toISOString(),
       time: new Date().toLocaleTimeString("th-TH", {
@@ -531,16 +635,15 @@ function ChatWorkspace({accountId}) {
         minute: "2-digit",
       }),
       edited: false,
-      replyTo: replyTo ? { id: replyTo.id, sender: replyTo.sender, text: replyTo.text } : null,
+      replyTo: replyTo
+        ? { id: replyTo.id, sender: replyTo.sender, text: replyTo.text }
+        : null,
       reactions: [],
     };
 
     setMessages((previous) => ({
       ...previous,
-      [activeRoom.id]: [
-        ...(previous[activeRoom.id] || []),
-        item,
-      ],
+      [activeRoom.id]: [...(previous[activeRoom.id] || []), item],
     }));
 
     setMessage("");
@@ -558,16 +661,14 @@ function ChatWorkspace({accountId}) {
 
     setMessages((previous) => ({
       ...previous,
-      [activeRoom.id]: (
-        previous[activeRoom.id] || []
-      ).map((msg) =>
+      [activeRoom.id]: (previous[activeRoom.id] || []).map((msg) =>
         msg.id === item.id
           ? {
               ...msg,
               text: text.trim().slice(0, 4000),
               edited: true,
             }
-          : msg
+          : msg,
       ),
     }));
   }
@@ -581,9 +682,9 @@ function ChatWorkspace({accountId}) {
 
     setMessages((previous) => ({
       ...previous,
-      [activeRoom.id]: (
-        previous[activeRoom.id] || []
-      ).filter((item) => item.id !== id),
+      [activeRoom.id]: (previous[activeRoom.id] || []).filter(
+        (item) => item.id !== id,
+      ),
     }));
   }
 
@@ -592,38 +693,42 @@ function ChatWorkspace({accountId}) {
   ========================= */
 
   const filteredRooms = availableRooms.filter((room) =>
-    room.name.toLowerCase().includes(search.toLowerCase())
+    room.name.toLowerCase().includes(search.toLowerCase()),
   );
 
-  const pinnedRooms = filteredRooms.filter(
-    (room) => room.pinned
-  );
+  const pinnedRooms = filteredRooms.filter((room) => room.pinned);
 
-  const otherRooms = filteredRooms.filter(
-    (room) => !room.pinned
-  );
+  const otherRooms = filteredRooms.filter((room) => !room.pinned);
 
   const archivedRooms = rooms.filter(
     (room) =>
-      room.archived &&
-      room.name.toLowerCase().includes(search.toLowerCase())
+      room.archived && room.name.toLowerCase().includes(search.toLowerCase()),
   );
 
   const globalResults = globalSearch.trim()
     ? availableRooms.filter((room) =>
-        room.name
-          .toLowerCase()
-          .includes(globalSearch.toLowerCase())
+        room.name.toLowerCase().includes(globalSearch.toLowerCase()),
       )
     : [];
 
-  const savedResults = availableRooms.flatMap(room =>
-    (messages[room.id] || []).filter(item => saved.includes(room.id + ":" + item.id))
-      .map(item => ({ room, item })));
-  const messageResults = globalSearch.trim() ? availableRooms.flatMap(room =>
-    (messages[room.id] || []).filter(item =>
-      (item.text || "").toLowerCase().includes(globalSearch.trim().toLowerCase()))
-      .map(item => ({ room, item }))).slice(0, 30) : [];
+  const savedResults = availableRooms.flatMap((room) =>
+    (messages[room.id] || [])
+      .filter((item) => saved.includes(room.id + ":" + item.id))
+      .map((item) => ({ room, item })),
+  );
+  const messageResults = globalSearch.trim()
+    ? availableRooms
+        .flatMap((room) =>
+          (messages[room.id] || [])
+            .filter((item) =>
+              (item.text || "")
+                .toLowerCase()
+                .includes(globalSearch.trim().toLowerCase()),
+            )
+            .map((item) => ({ room, item })),
+        )
+        .slice(0, 30)
+    : [];
 
   /* =========================
      ROOM COMPONENT
@@ -632,53 +737,52 @@ function ChatWorkspace({accountId}) {
   function renderRoom(room) {
     return (
       <div className="sc-pin-row" key={room.id}>
-      <button
-        type="button"
-        className={`sc-room ${
-          activeRoomId === room.id ? "sc-room-active" : ""
-        }`}
-        onClick={() => openRoom(room)}
-        title={room.name}
-      >
-        {room.private ? (
-          <Lock
-            size={15}
-            style={{
-              color: room.color || settings.accent,
-            }}
-          />
-        ) : (
-          <Hash
-            size={15}
-            style={{
-              color: room.color || settings.accent,
-            }}
-          />
-        )}
+        <button
+          type="button"
+          className={`sc-room ${
+            activeRoomId === room.id ? "sc-room-active" : ""
+          }`}
+          onClick={() => openRoom(room)}
+          title={room.name}
+        >
+          {room.private ? (
+            <Lock
+              size={15}
+              style={{
+                color: room.color || settings.accent,
+              }}
+            />
+          ) : (
+            <Hash
+              size={15}
+              style={{
+                color: room.color || settings.accent,
+              }}
+            />
+          )}
 
-        <span>{room.name}</span>
+          <span>{room.name}</span>
 
-        {room.muted && (
-          <BellOff
-            size={13}
-            className="sc-room-indicator"
-          />
-        )}
-      </button>
-      <ConversationPinMenu name={room.name} pinned={room.pinned} onToggle={()=>togglePin(room.id)}/>
+          {room.muted && <BellOff size={13} className="sc-room-indicator" />}
+        </button>
+        <ConversationPinMenu
+          name={room.name}
+          pinned={room.pinned}
+          onToggle={() => togglePin(room.id)}
+        />
       </div>
     );
   }
 
   return (
     <div
-      className={`sc-app ${
-        isLightTheme ? "sc-light" : ""
-      } ${
+      className={`sc-app ${isLightTheme ? "sc-light" : ""} ${
         settings.density === "compact" ? "sc-compact" : ""
       } ${activeMenu === "users" ? "sc-direct-mode" : ""}`}
       style={{
         "--sc-primary": settings.accent,
+        ...(settings.topbar ? { "--sc-topbar": settings.topbar } : {}),
+        ...(settings.rail ? { "--sc-rail": settings.rail } : {}),
         "--sc-active": `${settings.accent}33`,
         "--sc-font-size": `${settings.fontSize}px`,
 
@@ -712,7 +816,7 @@ function ChatWorkspace({accountId}) {
 
         <div className="sc-brand">
           <MessageSquare size={23} />
-          <strong>Safety Chat</strong>
+          <strong>Communication</strong>
         </div>
 
         <div className="sc-global-search">
@@ -722,9 +826,7 @@ function ChatWorkspace({accountId}) {
             id="scGlobalSearch"
             placeholder="ค้นหาแชนแนล (Ctrl + K)"
             value={globalSearch}
-            onChange={(event) =>
-              setGlobalSearch(event.target.value)
-            }
+            onChange={(event) => setGlobalSearch(event.target.value)}
           />
 
           {globalSearch.trim() && (
@@ -734,19 +836,24 @@ function ChatWorkspace({accountId}) {
               )}
 
               {globalResults.map((room) => (
-                <button
-                  key={room.id}
-                  onClick={() => openRoom(room)}
-                >
+                <button key={room.id} onClick={() => openRoom(room)}>
                   <Hash size={16} />
                   {room.name}
                 </button>
               ))}
-              {messageResults.map(({room, item}) => (
-                <button key={room.id + item.id} className="sc-result-message"
-                  onClick={() => goToMessage(room.id, item.id)}>
+              {messageResults.map(({ room, item }) => (
+                <button
+                  key={room.id + item.id}
+                  className="sc-result-message"
+                  onClick={() => goToMessage(room.id, item.id)}
+                >
                   <MessageCircle size={16} />
-                  <span><strong>#{room.name} · {item.sender}</strong><small>{item.text}</small></span>
+                  <span>
+                    <strong>
+                      #{room.name} · {item.sender}
+                    </strong>
+                    <small>{item.text}</small>
+                  </span>
                 </button>
               ))}
             </div>
@@ -792,12 +899,10 @@ function ChatWorkspace({accountId}) {
           <div className="sc-profile-wrapper">
             <button
               className="sc-profile"
-              onClick={() =>
-                setShowProfile(!showProfile)
-              }
+              onClick={() => setShowProfile(!showProfile)}
               aria-label="โปรไฟล์"
             >
-              {profileInitial}
+              <CurrentUserAvatar size={34} />
 
               <i
                 className={`sc-status-dot sc-status-${(
@@ -807,45 +912,14 @@ function ChatWorkspace({accountId}) {
             </button>
 
             {showProfile && (
-              <div className="sc-dropdown">
-                <strong>
-                  {settings.displayName ||
-                    "Safety ERP User"}
-                </strong>
-
-                <small>Development Profile</small>
-
-                {[
-                  "Online",
-                  "Away",
-                  "Busy",
-                  "Offline",
-                ].map((status) => (
-                  <button
-                    key={status}
-                    onClick={() =>
-                      updateProfileStatus(status)
-                    }
-                  >
-                    {status}
-
-                    {settings.status === status
-                      ? " •"
-                      : ""}
-                  </button>
-                ))}
-
-                <hr className="sc-divider" />
-
-                <button
-                  onClick={() =>
-                    openSettings("profile")
-                  }
-                >
-                  <Settings size={16} />
-                  Profile Settings
-                </button>
-              </div>
+              <ProfilePanel
+                user={user}
+                settings={settings}
+                onClose={() => setShowProfile(false)}
+                onSettings={openSettings}
+                onStatus={updateProfileStatus}
+                onBack={() => navigate("/")}
+              />
             )}
           </div>
         </div>
@@ -858,43 +932,37 @@ function ChatWorkspace({accountId}) {
       <div className="sc-body">
         <nav className="sc-rail">
           <div className="sc-rail-main">
-            {navigation.map(
-              ({ id, name, icon: Icon }) => (
-                <button
-                  key={id}
-                  className={
-                    activeMenu === id
-                      ? "sc-selected"
-                      : ""
-                  }
-                  onClick={() => {
-                    setActiveMenu(id);
-                    setShowSidebar(true);
-                  }}
-                  title={name}
-                >
-                  <span className="sc-rail-icon"><Icon size={19}/>{id==="users" && <UnreadBadge count={unreadTotal} className="sc-rail-badge"/>}</span>
-                  <span>{name}</span>
-                </button>
-              )
-            )}
+            {navigation.map(({ id, name, icon: Icon }) => (
+              <button
+                key={id}
+                className={activeMenu === id ? "sc-selected" : ""}
+                onClick={() => {
+                  setActiveMenu(id);
+                  setShowSidebar(true);
+                }}
+                title={name}
+              >
+                <span className="sc-rail-icon">
+                  <Icon size={19} />
+                  {id === "users" && (
+                    <UnreadBadge
+                      count={unreadTotal}
+                      className="sc-rail-badge"
+                    />
+                  )}
+                </span>
+                <span>{name}</span>
+              </button>
+            ))}
           </div>
 
           <div className="sc-rail-bottom">
-            <button
-              onClick={() => navigate("/")}
-              title="กลับ ERP"
-            >
+            <button onClick={() => navigate("/")} title="กลับ ERP">
               <ArrowLeft size={19} />
               <span>ERP</span>
             </button>
 
-            <button
-              onClick={() =>
-                openSettings("appearance")
-              }
-              title="ตั้งค่า"
-            >
+            <button onClick={() => openSettings("appearance")} title="ตั้งค่า">
               <Settings size={19} />
               <span>ตั้งค่า</span>
             </button>
@@ -905,81 +973,102 @@ function ChatWorkspace({accountId}) {
             CHAT SIDEBAR
         ========================= */}
 
-        <aside
-          className={`sc-sidebar ${
-            showSidebar ? "sc-sidebar-open" : ""
-          }`}
-        >
+        <aside className={`sc-sidebar ${showSidebar ? "sc-sidebar-open" : ""}`}>
           <div className="sc-local-search">
             <Search size={15} />
 
             <input
               placeholder="ค้นหา"
               value={search}
-              onChange={(event) =>
-                setSearch(event.target.value)
-              }
+              onChange={(event) => setSearch(event.target.value)}
             />
           </div>
 
           <div className="sc-quick-actions">
-            <button
-              onClick={createRoom}
-              title="สร้างห้อง"
-            >
+            <button onClick={createRoom} title="สร้างห้อง">
               <Plus size={16} />
             </button>
 
-            <button
-              onClick={() =>
-                setActiveMenu("pinned")
-              }
-              title="ปักหมุด"
-            >
+            <button onClick={() => setActiveMenu("pinned")} title="ปักหมุด">
               <Pin size={16} />
             </button>
 
-            <button
-              onClick={() =>
-                setActiveMenu("channels")
-              }
-              title="แชนแนล"
-            >
+            <button onClick={() => setActiveMenu("channels")} title="แชนแนล">
               <Hash size={16} />
             </button>
 
-            <button
-              onClick={() => setActiveMenu("users")}
-              title="ผู้ติดต่อ"
-            >
+            <button onClick={() => setActiveMenu("users")} title="ผู้ติดต่อ">
               <Users size={16} />
             </button>
           </div>
 
-          {[
-            "chat",
-            "pinned",
-            "channels",
-          ].includes(activeMenu) && (
+          {["chat", "pinned", "channels"].includes(activeMenu) && (
             <>
               <section className="sc-list-section sc-pinned-list">
-                <h4><Pin size={14}/> หมุดของฉัน</h4>
-                {pinnedItems.map(({key,kind,id,room})=><div className="sc-pin-row" key={key}>
-                  <button type="button" className={"sc-room "+(activeServerKey===key?"sc-room-active":"")}
-                    onClick={()=>room && openPinned(kind,room)} disabled={!room} title={room?.name || "ไม่พบการสนทนาในรายชื่อ"}>
-                    {kind==="dm"? <MessageCircle size={15}/> : room?.scope==="team" ? <Lock size={15}/> : <Hash size={15}/>}
-                    <span className="sc-pin-name">{room?.name || "การสนทนาไม่พร้อมใช้งาน"}</span>
-                    {room && <UnreadBadge count={(kind==="dm"?dmUnread:groupUnread)[id]}/>}
-                  </button>
-                  <ConversationPinMenu name={room?.name || "การสนทนา"} pinned onToggle={()=>toggleConversationPin(kind,id)}/>
-                </div>)}
-                {!pinnedItems.length && <p className="sc-small-note">{search.trim()?"ไม่พบหมุดที่ค้นหา":"ยังไม่มีหมุด — กด ⋮ ที่รายชื่อเพื่อปักหมุด"}</p>}
+                <h4>
+                  <Pin size={14} /> หมุดของฉัน
+                </h4>
+                {pinnedItems.map(({ key, kind, id, room }) => (
+                  <div className="sc-pin-row" key={key}>
+                    <button
+                      type="button"
+                      className={
+                        "sc-room " +
+                        (activeServerKey === key ? "sc-room-active" : "")
+                      }
+                      onClick={() => room && openPinned(kind, room)}
+                      disabled={!room}
+                      title={room?.name || "ไม่พบการสนทนาในรายชื่อ"}
+                    >
+                      {kind === "dm" ? (
+                        <MessageCircle size={15} />
+                      ) : room?.scope === "team" ? (
+                        <Lock size={15} />
+                      ) : (
+                        <Hash size={15} />
+                      )}
+                      <span className="sc-pin-name">
+                        {room?.name || "การสนทนาไม่พร้อมใช้งาน"}
+                      </span>
+                      {room && (
+                        <UnreadBadge
+                          count={(kind === "dm" ? dmUnread : groupUnread)[id]}
+                        />
+                      )}
+                    </button>
+                    <ConversationPinMenu
+                      name={room?.name || "การสนทนา"}
+                      pinned
+                      onToggle={() => toggleConversationPin(kind, id)}
+                    />
+                  </div>
+                ))}
+                {!pinnedItems.length && (
+                  <p className="sc-small-note">
+                    {search.trim()
+                      ? "ไม่พบหมุดที่ค้นหา"
+                      : "ยังไม่มีหมุด — กด ⋮ ที่รายชื่อเพื่อปักหมุด"}
+                  </p>
+                )}
               </section>
-              {activeMenu !== "pinned" && <ChannelList groups={groups} error={channelError} search={search} selected={groupMode?selectedChannel?.id:null} unread={groupUnread} onSelect={openChannel} onCreate={createRoom}
-                isPinned={isPinned} onTogglePin={toggleConversationPin}/>}
-              {activeMenu !== "channels" && pinnedRooms.length>0 && (
+              {activeMenu !== "pinned" && (
+                <ChannelList
+                  groups={groups}
+                  error={channelError}
+                  search={search}
+                  selected={groupMode ? selectedChannel?.id : null}
+                  unread={groupUnread}
+                  onSelect={openChannel}
+                  onCreate={createRoom}
+                  isPinned={isPinned}
+                  onTogglePin={toggleConversationPin}
+                />
+              )}
+              {activeMenu !== "channels" && pinnedRooms.length > 0 && (
                 <section className="sc-list-section">
-                  <h4><ChevronDown size={14}/> แชนแนลเดิมที่ปักหมุด</h4>
+                  <h4>
+                    <ChevronDown size={14} /> แชนแนลเดิมที่ปักหมุด
+                  </h4>
                   {pinnedRooms.map(renderRoom)}
                 </section>
               )}
@@ -989,20 +1078,14 @@ function ChatWorkspace({accountId}) {
                   <h4>
                     <ChevronDown size={14} />
                     แชนแนล
-
-                    <button
-                      onClick={createRoom}
-                      title="สร้างแชนแนล"
-                    >
+                    <button onClick={createRoom} title="สร้างแชนแนล">
                       <Plus size={14} />
                     </button>
                   </h4>
 
-                  {(
-                    activeMenu === "channels"
-                      ? filteredRooms
-                      : otherRooms
-                  ).map(renderRoom)}
+                  {(activeMenu === "channels" ? filteredRooms : otherRooms).map(
+                    renderRoom,
+                  )}
                 </section>
               )}
             </>
@@ -1010,12 +1093,20 @@ function ChatWorkspace({accountId}) {
 
           {activeMenu === "saved" && (
             <section className="sc-list-section">
-              <h4><Bookmark size={14}/> Saved messages</h4>
-              {!savedResults.length && <p className="sc-small-note">No saved messages yet.</p>}
-              {savedResults.map(({room, item}) => (
-                <button className="sc-saved-item" key={room.id + item.id}
-                  onClick={() => goToMessage(room.id, item.id)}>
-                  <strong>#{room.name}</strong><span>{item.text}</span>
+              <h4>
+                <Bookmark size={14} /> Saved messages
+              </h4>
+              {!savedResults.length && (
+                <p className="sc-small-note">No saved messages yet.</p>
+              )}
+              {savedResults.map(({ room, item }) => (
+                <button
+                  className="sc-saved-item"
+                  key={room.id + item.id}
+                  onClick={() => goToMessage(room.id, item.id)}
+                >
+                  <strong>#{room.name}</strong>
+                  <span>{item.text}</span>
                 </button>
               ))}
             </section>
@@ -1034,9 +1125,7 @@ function ChatWorkspace({accountId}) {
               <h4>ประวัติการสนทนา</h4>
 
               {filteredRooms
-                .filter(
-                  (room) => messages[room.id]?.length
-                )
+                .filter((room) => messages[room.id]?.length)
                 .map(renderRoom)}
             </section>
           )}
@@ -1045,9 +1134,7 @@ function ChatWorkspace({accountId}) {
             <div className="sc-sidebar-note">
               <FileText size={25} />
 
-              <p>
-                ยังไม่ได้เปิดใช้งาน File Sharing
-              </p>
+              <p>ยังไม่ได้เปิดใช้งาน File Sharing</p>
             </div>
           )}
 
@@ -1059,25 +1146,18 @@ function ChatWorkspace({accountId}) {
               </h4>
 
               {archivedRooms.length === 0 && (
-                <p className="sc-small-note">
-                  ไม่มีห้องที่เก็บถาวร
-                </p>
+                <p className="sc-small-note">ไม่มีห้องที่เก็บถาวร</p>
               )}
 
               {archivedRooms.map((room) => (
-                <div
-                  className="sc-archived-room"
-                  key={room.id}
-                >
+                <div className="sc-archived-room" key={room.id}>
                   <Archive size={15} />
 
                   <span>{room.name}</span>
 
                   <button
                     title="เรียกคืนห้อง"
-                    onClick={() =>
-                      restoreRoom(room.id)
-                    }
+                    onClick={() => restoreRoom(room.id)}
                   >
                     <RotateCcw size={15} />
                   </button>
@@ -1092,68 +1172,197 @@ function ChatWorkspace({accountId}) {
         ========================= */}
 
         <main className="sc-workspace">
-          {(serverTabs.length > 0 || openTabs.length > 0) && <div className="sc-tabs" role="tablist" aria-label="Open conversations">
-            {openTabs.map(id => {
-              const room = availableRooms.find(r => r.id === id);
-              if (!room) return null;
-              return <div className={"sc-tab " + (legacyMode && id === activeRoomId ? "sc-tab-active" : "")} key={id}>
-                <button role="tab" aria-selected={legacyMode && id === activeRoomId} onClick={() => openRoom(room)}>
-                  <Hash size={14}/><span>{room.name}</span>
-                </button>
-                <button title="Close tab" aria-label={"Close " + room.name} onClick={() => closeTab(id)}><X size={14}/></button>
-              </div>;
-            })}
-            {serverTabs.map(tab=>{
-              const room=tab.kind==="group" ? groups.find(g=>String(g.id)===String(tab.room.id)) || tab.room : tab.room;
-              const count=(tab.kind==="dm" ? dmUnread : groupUnread)[String(room.id)] || 0;
-              const active=tab.key===activeServerKey;
-              return <div className={"sc-tab "+(active ? "sc-tab-active" : "")} key={tab.key}>
-                <button type="button" role="tab" aria-selected={active} title={room.name}
-                  onClick={()=>activeMenu==="pinned" ? openPinned(tab.kind,room) : tab.kind==="dm" ? openDirect(room) : openChannel(room)}>
-                  {tab.kind==="dm" ? <MessageCircle size={14}/> : room.scope==="team" ? <Lock size={14}/> : <Hash size={14}/>}
-                  <span className="sc-tab-title">{room.name}</span><UnreadBadge count={count}/>
-                </button>
-                <button type="button" title="ปิดแท็บ" aria-label={"ปิด "+room.name} onClick={()=>closeConversation(tab)}><X size={14}/></button>
-              </div>;
-            })}
-            <button className="sc-new-chat-tab" type="button" title="เปิดแชทใหม่" aria-label="เปิดแชทใหม่"
-              onClick={()=>{clearSelection("dm");setActiveMenu("users");setShowDetails(false);}}><Plus size={17}/></button>
-          </div>}
-          <div className="sc-chat-tab-panel" hidden={!dmMode}>
-            <DirectMessages active={dmMode} tabs={serverTabs.filter(t=>t.kind==="dm")}
-              selectedKey={pinnedTab?.kind==="dm"?pinnedTab.key:selected.dm} onSelect={openDirect}
-              onBack={()=>{if(activeMenu==="pinned"){setPinnedKey(null);setShowSidebar(true);}else{clearSelection("dm");}}}
-              showDirectory={activeMenu==="users"}
-              loadDirectory={activeMenu==="users" || activeMenu==="pinned" || ((activeMenu==="chat" || activeMenu==="channels") && pins.some(key=>key.startsWith("dm:")))}
-              onContactsChange={setDirectory} isPinned={isPinned} onTogglePin={toggleConversationPin}/>
+          {(serverTabs.length > 0 || openTabs.length > 0) && (
+            <div
+              className="sc-tabs"
+              role="tablist"
+              aria-label="Open conversations"
+            >
+              {openTabs.map((id) => {
+                const room = availableRooms.find((r) => r.id === id);
+                if (!room) return null;
+                return (
+                  <div
+                    className={
+                      "sc-tab " +
+                      (legacyMode && id === activeRoomId ? "sc-tab-active" : "")
+                    }
+                    key={id}
+                  >
+                    <button
+                      role="tab"
+                      aria-selected={legacyMode && id === activeRoomId}
+                      onClick={() => openRoom(room)}
+                    >
+                      <Hash size={14} />
+                      <span>{room.name}</span>
+                    </button>
+                    <button
+                      title="Close tab"
+                      aria-label={"Close " + room.name}
+                      onClick={() => closeTab(id)}
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                );
+              })}
+              {serverTabs.map((tab) => {
+                const room =
+                  tab.kind === "group"
+                    ? groups.find(
+                        (g) => String(g.id) === String(tab.room.id),
+                      ) || tab.room
+                    : tab.room;
+                const count =
+                  (tab.kind === "dm" ? dmUnread : groupUnread)[
+                    String(room.id)
+                  ] || 0;
+                const active = tab.key === activeServerKey;
+                return (
+                  <div
+                    className={"sc-tab " + (active ? "sc-tab-active" : "")}
+                    key={tab.key}
+                  >
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      title={room.name}
+                      onClick={() => {
+                        setMinimized(previous => previous.filter(k => k !== tab.key));
+                        setMaximized(null);
+                        if (activeMenu === "pinned") openPinned(tab.kind, room);
+                        else if (tab.kind === "dm") openDirect(room);
+                        else openChannel(room);
+                      }}
+                    >
+                      {tab.kind === "dm" ? (
+                        <MessageCircle size={14} />
+                      ) : room.scope === "team" ? (
+                        <Lock size={14} />
+                      ) : (
+                        <Hash size={14} />
+                      )}
+                      <span className="sc-tab-title">{room.name}</span>
+                      <UnreadBadge count={count} />
+                    </button>
+                    <button
+                      type="button"
+                      title="ปิดแท็บ"
+                      aria-label={"ปิด " + room.name}
+                      onClick={() => closeConversation(tab)}
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                );
+              })}
+              <button
+                className="sc-new-chat-tab"
+                type="button"
+                title="เปิดแชทใหม่"
+                aria-label="เปิดแชทใหม่"
+                onClick={() => {
+                  clearSelection("dm");
+                  setActiveMenu("users");
+                  setShowDetails(false);
+                }}
+              >
+                <Plus size={17} />
+              </button>
+            </div>
+          )}
+          <div className="sc-window-toolbar">
+            <button type="button" aria-pressed={settings.chatLayout === "multi"}
+              onClick={() => setSettings(previous => ({...previous, chatLayout: previous.chatLayout === "multi" ? "single" : "multi"}))}>
+              {settings.chatLayout === "multi" ? "Multi Chat" : "Single Chat"} · Alt + Enter
+            </button>
+            {multi && windowTabs.filter(tab => minimized.includes(tab.key)).map(tab => (
+              <button key={tab.key} type="button" onClick={() => {setMinimized(previous => previous.filter(k => k !== tab.key)); setMaximized(null);}}>
+                เปิด {tab.room.name} <UnreadBadge count={(tab.kind === "dm" ? dmUnread : groupUnread)[String(tab.room.id)] || 0} />
+              </button>
+            ))}
           </div>
-          {serverTabs.filter(t=>t.kind==="group").map(tab=><div className="sc-chat-tab-panel" hidden={tab.key!==activeServerKey} key={tab.key}>
-            <GroupConversation active={tab.key===activeServerKey}
-              group={groups.find(g=>String(g.id)===String(tab.room.id))||tab.room}
-              onBack={()=>closeConversation(tab)}/>
-          </div>)}
-          {dmMode || groupMode ? null : activeMenu==="pinned" ? (
+          {multi && <div className="sc-multi-windows">
+            {windowTabs.map(tab => {
+              const hidden = minimized.includes(tab.key) || Boolean(expanded && expanded !== tab.key);
+              const room = (tab.kind === "dm" ? directory : groups).find(item => String(item.id) === String(tab.room.id)) || tab.room;
+              return <section key={tab.key} className="sc-multi-window" hidden={hidden} style={{"--sc-window-width": expanded ? "100%" : `${100 / Math.max(1, visibleWindows.length)}%`}}>
+                <header className="sc-window-title">
+                  <strong>{room.name}</strong>
+                  <UnreadBadge count={(tab.kind === "dm" ? dmUnread : groupUnread)[String(room.id)] || 0} />
+                  <button type="button" title="ย่อหน้าต่าง" aria-label="ย่อหน้าต่าง" onClick={() => setMinimized(previous => [...previous, tab.key])}>−</button>
+                  <button type="button" title="ขยายหรือคืนขนาด" aria-label="ขยายหรือคืนขนาด" onClick={() => setMaximized(previous => previous === tab.key ? null : tab.key)}>□</button>
+                  <button type="button" title="ปิดหน้าต่าง" aria-label="ปิดหน้าต่าง" onClick={() => closeConversation(tab)}>×</button>
+                </header>
+                {tab.kind === "dm" ? <Conversation peer={room} me={String(user?.id)} active={!hidden} pinned={isPinned("dm", room.id)} onTogglePin={() => toggleConversationPin("dm", room.id)} onBack={() => closeConversation(tab)} />
+                  : <GroupConversation group={room} active={!hidden} onBack={() => closeConversation(tab)} />}
+              </section>;
+            })}
+            {!visibleWindows.length && <div className="sc-welcome">เลือกหน้าต่างที่ย่อไว้จากแถบด้านบน</div>}
+          </div>}
+          <div className="sc-chat-tab-panel" hidden={!dmMode || multi}>
+            <DirectMessages
+              active={dmMode && !multi}
+              tabs={multi ? [] : serverTabs.filter((t) => t.kind === "dm")}
+              selectedKey={
+                pinnedTab?.kind === "dm" ? pinnedTab.key : selected.dm
+              }
+              onSelect={openDirect}
+              onBack={() => {
+                if (activeMenu === "pinned") {
+                  setPinnedKey(null);
+                  setShowSidebar(true);
+                } else {
+                  clearSelection("dm");
+                }
+              }}
+              showDirectory={activeMenu === "users"}
+              loadDirectory={
+                activeMenu === "users" ||
+                activeMenu === "pinned" ||
+                ((activeMenu === "chat" || activeMenu === "channels") &&
+                  pins.some((key) => key.startsWith("dm:")))
+              }
+              onContactsChange={setDirectory}
+              isPinned={isPinned}
+              onTogglePin={toggleConversationPin}
+            />
+          </div>
+          {!multi && serverTabs
+            .filter((t) => t.kind === "group")
+            .map((tab) => (
+              <div
+                className="sc-chat-tab-panel"
+                hidden={multi || tab.key !== activeServerKey}
+                key={tab.key}
+              >
+                <GroupConversation
+                  active={!multi && tab.key === activeServerKey}
+                  group={
+                    groups.find((g) => String(g.id) === String(tab.room.id)) ||
+                    tab.room
+                  }
+                  onBack={() => closeConversation(tab)}
+                />
+              </div>
+            ))}
+          {dmMode || groupMode ? null : activeMenu === "pinned" ? (
             <div className="sc-welcome">
-              <Pin size={48} strokeWidth={1.5}/>
+              <Pin size={48} strokeWidth={1.5} />
               <h1>หมุดของฉัน</h1>
               <span>เลือกการสนทนาที่ปักหมุดจากรายการด้านซ้าย</span>
             </div>
           ) : !activeRoom ? (
             <div className="sc-welcome">
-              <MessageSquare
-                size={65}
-                strokeWidth={1}
-              />
+              <MessageSquare size={65} strokeWidth={1} />
 
               <h1>Safety Chat</h1>
 
-              <p>
-                Enterprise Communication System
-              </p>
+              <p>Enterprise Communication System</p>
 
-              <span>
-                เลือกห้องสนทนาเพื่อเริ่มต้นการสื่อสารภายในองค์กร
-              </span>
+              <span>เลือกห้องสนทนาเพื่อเริ่มต้นการสื่อสารภายในองค์กร</span>
 
               <button
                 onClick={() =>
@@ -1162,9 +1371,7 @@ function ChatWorkspace({accountId}) {
                     : createRoom()
                 }
               >
-                {availableRooms.length
-                  ? "เริ่มต้นสนทนา"
-                  : "สร้างห้องสนทนา"}
+                {availableRooms.length ? "เริ่มต้นสนทนา" : "สร้างห้องสนทนา"}
               </button>
             </div>
           ) : (
@@ -1175,16 +1382,10 @@ function ChatWorkspace({accountId}) {
                 <div
                   className="sc-room-symbol"
                   style={{
-                    color:
-                      activeRoom.color ||
-                      settings.accent,
+                    color: activeRoom.color || settings.accent,
                   }}
                 >
-                  {activeRoom.private ? (
-                    <Lock size={22} />
-                  ) : (
-                    <Hash size={22} />
-                  )}
+                  {activeRoom.private ? <Lock size={22} /> : <Hash size={22} />}
                 </div>
 
                 <div className="sc-chat-title">
@@ -1192,10 +1393,7 @@ function ChatWorkspace({accountId}) {
                     {activeRoom.name}
 
                     {activeRoom.muted && (
-                      <BellOff
-                        size={14}
-                        className="sc-inline-icon"
-                      />
+                      <BellOff size={14} className="sc-inline-icon" />
                     )}
                   </strong>
 
@@ -1209,42 +1407,29 @@ function ChatWorkspace({accountId}) {
 
                 <button
                   title="ปักหมุดห้อง"
-                  onClick={() =>
-                    togglePin(activeRoom.id)
-                  }
+                  onClick={() => togglePin(activeRoom.id)}
                 >
                   <Star
                     size={19}
-                    fill={
-                      activeRoom.pinned
-                        ? "currentColor"
-                        : "none"
-                    }
+                    fill={activeRoom.pinned ? "currentColor" : "none"}
                   />
                 </button>
 
                 <button
-                  onClick={() =>
-                    openSettings("room")
-                  }
+                  onClick={() => openSettings("room")}
                   title="ตั้งค่าห้องสนทนา"
                 >
                   <Settings size={19} />
                 </button>
 
                 <button
-                  onClick={() =>
-                    setShowDetails(!showDetails)
-                  }
+                  onClick={() => setShowDetails(!showDetails)}
                   title="รายละเอียดห้อง"
                 >
                   <Info size={20} />
                 </button>
 
-                <button
-                  onClick={closeRoom}
-                  title="ปิดห้องสนทนา"
-                >
+                <button onClick={closeRoom} title="ปิดห้องสนทนา">
                   <X size={20} />
                 </button>
               </header>
@@ -1257,19 +1442,14 @@ function ChatWorkspace({accountId}) {
                     <Hash
                       size={42}
                       style={{
-                        color:
-                          activeRoom.color ||
-                          settings.accent,
+                        color: activeRoom.color || settings.accent,
                       }}
                     />
 
-                    <h2>
-                      Welcome to #{activeRoom.name}
-                    </h2>
+                    <h2>Welcome to #{activeRoom.name}</h2>
 
                     <p>
-                      {activeRoom.description ||
-                        "เริ่มต้นการสนทนาในห้องนี้"}
+                      {activeRoom.description || "เริ่มต้นการสนทนาในห้องนี้"}
                     </p>
                   </div>
                 )}
@@ -1278,67 +1458,113 @@ function ChatWorkspace({accountId}) {
                   <article
                     key={item.id}
                     id={"sc-msg-" + item.id}
-                    className={"sc-message" + (jumpId === item.id ? " sc-message-highlight" : "")}
+                    className={
+                      "sc-message" +
+                      (jumpId === item.id ? " sc-message-highlight" : "")
+                    }
                   >
                     <div className="sc-avatar">
-                      {item.sender
-                        ?.charAt(0)
-                        .toUpperCase() || "S"}
+                      {item.sender?.charAt(0).toUpperCase() || "S"}
                     </div>
 
                     <div className="sc-message-content">
                       <div className="sc-message-meta">
-                        <strong>
-                          {item.sender}
-                        </strong>
+                        <strong>{item.sender}</strong>
 
-                        {settings.showTime && (
-                          <small>{item.time}</small>
-                        )}
+                        {settings.showTime && <small>{item.time}</small>}
 
-                        {item.edited && (
-                          <small>
-                            แก้ไขแล้ว
-                          </small>
-                        )}
+                        {item.edited && <small>แก้ไขแล้ว</small>}
                       </div>
 
-                      {item.replyTo && <button className="sc-reply-quote" type="button"
-                        onClick={() => goToMessage(activeRoom.id, item.replyTo.id)}>
-                        <strong>{item.replyTo.sender}</strong><span>{item.replyTo.text}</span>
-                      </button>}
+                      {item.replyTo && (
+                        <button
+                          className="sc-reply-quote"
+                          type="button"
+                          onClick={() =>
+                            goToMessage(activeRoom.id, item.replyTo.id)
+                          }
+                        >
+                          <strong>{item.replyTo.sender}</strong>
+                          <span>{item.replyTo.text}</span>
+                        </button>
+                      )}
                       <div className="sc-message-text">{item.text}</div>
-                      {!!item.reactions?.length && <div className="sc-reactions">
-                        {item.reactions.map(emoji => <button key={emoji} type="button"
-                          className="sc-reaction-active" onClick={() => toggleReaction(item.id, emoji)}>{emoji} 1</button>)}
-                      </div>}
+                      {!!item.reactions?.length && (
+                        <div className="sc-reactions">
+                          {item.reactions.map((emoji) => (
+                            <button
+                              key={emoji}
+                              type="button"
+                              className="sc-reaction-active"
+                              onClick={() => toggleReaction(item.id, emoji)}
+                            >
+                              {emoji} 1
+                            </button>
+                          ))}
+                        </div>
+                      )}
 
                       {!activeRoom.archived && (
                         <div className="sc-message-actions">
-                          <button type="button" title="Reply" onClick={() => {
-                            setReplyTo(item);
-                            composerRef.current?.focus();
-                          }}><Reply size={15}/></button>
-                          <button type="button" title="Like" onClick={() => toggleReaction(item.id, "👍")}>👍</button>
-                          <button type="button" title="Heart" onClick={() => toggleReaction(item.id, "❤️")}>❤️</button>
-                          <button type="button" title="Save message" aria-pressed={saved.includes(activeRoom.id + ":" + item.id)}
-                            onClick={() => toggleSaved(item.id)}>
-                            <Bookmark size={15} fill={saved.includes(activeRoom.id + ":" + item.id) ? "currentColor" : "none"}/>
-                          </button>
-                          <button type="button" title="Copy message" onClick={() => navigator.clipboard.writeText(item.text).catch(() => window.prompt("Copy message", item.text))}><Copy size={15}/></button>
                           <button
+                            type="button"
+                            title="Reply"
+                            onClick={() => {
+                              setReplyTo(item);
+                              composerRef.current?.focus();
+                            }}
+                          >
+                            <Reply size={15} />
+                          </button>
+                          <button
+                            type="button"
+                            title="Like"
+                            onClick={() => toggleReaction(item.id, "👍")}
+                          >
+                            👍
+                          </button>
+                          <button
+                            type="button"
+                            title="Heart"
+                            onClick={() => toggleReaction(item.id, "❤️")}
+                          >
+                            ❤️
+                          </button>
+                          <button
+                            type="button"
+                            title="Save message"
+                            aria-pressed={saved.includes(
+                              activeRoom.id + ":" + item.id,
+                            )}
+                            onClick={() => toggleSaved(item.id)}
+                          >
+                            <Bookmark
+                              size={15}
+                              fill={
+                                saved.includes(activeRoom.id + ":" + item.id)
+                                  ? "currentColor"
+                                  : "none"
+                              }
+                            />
+                          </button>
+                          <button
+                            type="button"
+                            title="Copy message"
                             onClick={() =>
-                              editMessage(item)
+                              navigator.clipboard
+                                .writeText(item.text)
+                                .catch(() =>
+                                  window.prompt("Copy message", item.text),
+                                )
                             }
                           >
+                            <Copy size={15} />
+                          </button>
+                          <button onClick={() => editMessage(item)}>
                             แก้ไข
                           </button>
 
-                          <button
-                            onClick={() =>
-                              deleteMessage(item.id)
-                            }
-                          >
+                          <button onClick={() => deleteMessage(item.id)}>
                             ลบ
                           </button>
                         </div>
@@ -1355,41 +1581,22 @@ function ChatWorkspace({accountId}) {
               {activeRoom.archived ? (
                 <div className="sc-archive-notice">
                   <Archive size={18} />
-
                   ห้องนี้ถูกเก็บถาวร
-
-                  <button
-                    onClick={() =>
-                      restoreRoom(activeRoom.id)
-                    }
-                  >
+                  <button onClick={() => restoreRoom(activeRoom.id)}>
                     เรียกคืนห้อง
                   </button>
                 </div>
               ) : (
-                <form
-                  className="sc-composer"
-                  onSubmit={sendMessage}
-                >
+                <form className="sc-composer" onSubmit={sendMessage}>
                   {showEmoji && (
                     <div className="sc-emojis">
-                      {[
-                        "😀",
-                        "👍",
-                        "❤️",
-                        "🎉",
-                        "🙏",
-                        "✅",
-                      ].map((emoji) => (
+                      {["😀", "👍", "❤️", "🎉", "🙏", "✅"].map((emoji) => (
                         <button
                           type="button"
                           key={emoji}
                           onClick={() => {
-                            setMessage(
-                              (previous) =>
-                                (
-                                  previous + emoji
-                                ).slice(0, 4000)
+                            setMessage((previous) =>
+                              (previous + emoji).slice(0, 4000),
                             );
 
                             setShowEmoji(false);
@@ -1401,22 +1608,37 @@ function ChatWorkspace({accountId}) {
                     </div>
                   )}
 
-                  {replyTo && <div className="sc-compose-reply">
-                    <Reply size={17}/><span><strong>Replying to {replyTo.sender}</strong><small>{replyTo.text}</small></span>
-                    <button type="button" title="Cancel reply" onClick={() => setReplyTo(null)}><X size={17}/></button>
-                  </div>}
+                  {replyTo && (
+                    <div className="sc-compose-reply">
+                      <Reply size={17} />
+                      <span>
+                        <strong>Replying to {replyTo.sender}</strong>
+                        <small>{replyTo.text}</small>
+                      </span>
+                      <button
+                        type="button"
+                        title="Cancel reply"
+                        onClick={() => setReplyTo(null)}
+                      >
+                        <X size={17} />
+                      </button>
+                    </div>
+                  )}
                   <div className="sc-input-box">
-                    <textarea ref={composerRef} rows={2}
+                    <textarea
+                      ref={composerRef}
+                      rows={2}
                       placeholder={`ส่งข้อความถึง #${activeRoom.name}`}
                       value={message}
-                      onChange={(event) =>
-                        setMessage(
-                          event.target.value
-                        )
-                      }
+                      onChange={(event) => setMessage(event.target.value)}
                       maxLength={4000}
                       onKeyDown={(event) => {
-                        if (event.key === "Enter" && !event.shiftKey && settings.enterToSend && !event.nativeEvent.isComposing) {
+                        if (
+                          event.key === "Enter" &&
+                          !event.shiftKey &&
+                          settings.enterToSend &&
+                          !event.nativeEvent.isComposing
+                        ) {
                           event.preventDefault();
                           event.currentTarget.form?.requestSubmit();
                         }
@@ -1425,9 +1647,7 @@ function ChatWorkspace({accountId}) {
 
                     <button
                       type="button"
-                      onClick={() =>
-                        setShowEmoji(!showEmoji)
-                      }
+                      onClick={() => setShowEmoji(!showEmoji)}
                       title="Emoji"
                     >
                       <Smile size={21} />
@@ -1465,11 +1685,7 @@ function ChatWorkspace({accountId}) {
             <div className="sc-detail-header">
               <strong>Room Details</strong>
 
-              <button
-                onClick={() =>
-                  setShowDetails(false)
-                }
-              >
+              <button onClick={() => setShowDetails(false)}>
                 <X size={18} />
               </button>
             </div>
@@ -1478,9 +1694,7 @@ function ChatWorkspace({accountId}) {
               <Hash
                 size={40}
                 style={{
-                  color:
-                    activeRoom.color ||
-                    settings.accent,
+                  color: activeRoom.color || settings.accent,
                 }}
               />
 
@@ -1493,13 +1707,10 @@ function ChatWorkspace({accountId}) {
               </p>
 
               <button
-                onClick={() =>
-                  openSettings("room")
-                }
+                onClick={() => openSettings("room")}
                 className="sc-room-settings-button"
               >
                 <Settings size={16} />
-
                 ตั้งค่าห้องสนทนา
               </button>
             </div>
@@ -1507,42 +1718,27 @@ function ChatWorkspace({accountId}) {
             <section>
               <h4>About Channel</h4>
 
-              <p>
-                {activeRoom.description ||
-                  "ยังไม่ได้เพิ่มรายละเอียดห้อง"}
-              </p>
+              <p>{activeRoom.description || "ยังไม่ได้เพิ่มรายละเอียดห้อง"}</p>
             </section>
 
             <section>
               <h4>Messages</h4>
 
-              <p>
-                {currentMessages.length} ข้อความ
-              </p>
+              <p>{currentMessages.length} ข้อความ</p>
             </section>
 
             <section>
               <h4>Room Status</h4>
 
-              <p>
-                {activeRoom.archived
-                  ? "Archived"
-                  : "Active"}
-              </p>
+              <p>{activeRoom.archived ? "Archived" : "Active"}</p>
 
-              <p>
-                {activeRoom.muted
-                  ? "Muted"
-                  : "Notifications Enabled"}
-              </p>
+              <p>{activeRoom.muted ? "Muted" : "Notifications Enabled"}</p>
             </section>
 
             <section>
               <h4>Members</h4>
 
-              <p>
-                รอเชื่อมต่อฐานข้อมูลสมาชิก
-              </p>
+              <p>รอเชื่อมต่อฐานข้อมูลสมาชิก</p>
             </section>
 
             <section>
@@ -1558,7 +1754,12 @@ function ChatWorkspace({accountId}) {
           SETTINGS WINDOW
       ========================= */}
 
-      {showCreateChannel && <CreateChannel onClose={()=>setShowCreateChannel(false)} onCreated={createdChannel}/>}
+      {showCreateChannel && (
+        <CreateChannel
+          onClose={() => setShowCreateChannel(false)}
+          onCreated={createdChannel}
+        />
+      )}
       {showSettings && (
         <ChatSettings
           settings={settings}

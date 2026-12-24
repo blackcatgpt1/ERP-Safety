@@ -25,10 +25,13 @@ import ChatCapture, {CaptureButtons,captureBase64,MEDIA_LIMIT} from "./ChatCaptu
 import GifPicker, {parseGiphy, packGiphy, useGiphyMessages, GifMessage} from "./GifPicker";
 import "./DirectMessages.css";
 import EmojiPicker, {isSingleEmoji} from "./EmojiPicker";
+import ImagePreview from "./ImagePreview";
+import { Download } from "lucide-react";
 
 import { GroupActions, GroupDetailsPanel } from "./GroupDetailsPanel";
+import SharedMedia from "./SharedMedia";
 
-const GROUP_FILE_ACCEPT = ".jpg,.jpeg,.png,.webp,.gif,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip,.7z,.webm,.mp4";
+const GROUP_FILE_ACCEPT = ".jpg,.jpeg,.png,.webp,.gif,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip,.7z,.webm,.mp4,.weba,.m4a";
 
 async function request(path, options = {}) {
   const res = await fetch(API_BASE + "/communication" + path, {
@@ -431,7 +434,24 @@ function merge(old, incoming) {
     )
     .slice(-100);
 }
+
 export function GroupConversation({ group, onBack, active: tabActive = true }) {
+  const [viewer, setViewer] = useState(null);
+
+  {tabActive && viewer && (
+    <ImagePreview
+        key={viewer.id}
+        file={viewer}
+        fileUrl={
+            API_BASE +
+            "/communication" +
+            path +
+            "/files/" +
+            encodeURIComponent(viewer.id)
+        }
+        onClose={() => setViewer(null)}
+    />
+)}
   const { user } = useAuth();
   const me = String(user?.id || "");
   const [items, setItems] = useState([]),
@@ -449,6 +469,11 @@ export function GroupConversation({ group, onBack, active: tabActive = true }) {
     stick = useRef(true),
     pending = useRef(null),
     busy = useRef(false);
+
+
+useEffect(() => {
+    setViewer(null);
+}, [group.id, tabActive]);
   const path = "/channels/" + group.id;
   const [groupPanel,setGroupPanel] = useState(null);
   const [captureMode,setCaptureMode]=useState(null);
@@ -463,7 +488,7 @@ export function GroupConversation({ group, onBack, active: tabActive = true }) {
     if(!tabActive){setCaptureMode(null);setShowGifPicker(false);setShowStickers(false);}
   },[tabActive]);
   useEffect(()=>{
-    if(!media || !/\.(jpg|jpeg|png|webp|gif|mp4|webm)$/i.test(media.name)){setMediaPreview("");return;}
+    if(!media || !/\.(jpg|jpeg|png|webp|gif|mp4|webm|weba|m4a)$/i.test(media.name)){setMediaPreview("");return;}
     const url=URL.createObjectURL(media);setMediaPreview(url);return ()=>URL.revokeObjectURL(url);
   },[media]);
   function chooseMedia(value){
@@ -701,18 +726,64 @@ export function GroupConversation({ group, onBack, active: tabActive = true }) {
                   </div>
                   {gif ? <GifMessage message={gif} entry={giphyMessages.media[gif.id]} loading={giphyMessages.loading} error={giphyMessages.error}/>
                     : (!m.attachment || m.text !== "[File] "+m.attachment.name) && <p className={isSingleEmoji(m.text)?"gc-big-sticker":undefined}>{m.text}</p>}
-                  {m.attachment && <div className="gc-media-attachment">
-                    {m.attachment.mime.startsWith("image/") && <img src={API_BASE+"/communication"+path+"/files/"+m.attachment.id} alt={m.attachment.name} loading="lazy"/>}
-                    {m.attachment.mime.startsWith("video/") && <video className="chat-media-video" src={API_BASE+"/communication"+path+"/files/"+m.attachment.id} controls playsInline preload="metadata"/>}
-                    <a href={API_BASE+"/communication"+path+"/files/"+m.attachment.id+"?download=1"} download={m.attachment.name}>{m.attachment.name}</a>
-                  </div>}
+                  {m.attachment && (
+    <div className="dm-attachment">
+        {m.attachment.mime?.startsWith("image/") && (
+            <button
+                type="button"
+                className="dm-image-link"
+                onClick={() => setViewer(m.attachment)}
+                aria-label={"Preview " + m.attachment.name}
+            >
+                <img
+                    src={API_BASE + "/communication" + path + "/files/" + m.attachment.id}
+                    alt={m.attachment.name}
+                    loading="lazy"
+                />
+            </button>
+        )}
+
+        {m.attachment.mime?.startsWith("audio/") && <audio src={API_BASE + "/communication" + path + "/files/" + m.attachment.id} controls preload="none" style={{maxWidth:"100%"}}/>}
+        {m.attachment.mime?.startsWith("video/") && (
+            <video
+                className="chat-media-video"
+                src={API_BASE + "/communication" + path + "/files/" + m.attachment.id}
+                controls
+                playsInline
+                preload="metadata"
+            />
+        )}
+
+        <a
+            className="dm-file-card"
+            href={API_BASE + "/communication" + path + "/files/" + m.attachment.id + "?download=1"}
+            download={m.attachment.name}
+        >
+            <span className="dm-file-icon">
+                <FileText size={20} />
+            </span>
+
+            <span className="dm-file-info">
+                <strong>{m.attachment.name}</strong>
+                <small>
+                    {m.attachment.size >= 1048576
+                        ? (m.attachment.size / 1048576).toFixed(1) + " MB"
+                        : Math.max(1, Math.round(m.attachment.size / 1024)) + " KB"}
+                </small>
+            </span>
+
+            <Download size={18} />
+        </a>
+    </div>
+)}
                 </div>
               </article>
             );
           })}
           <div ref={bottom} />
         </div>
-        {tabActive && groupPanel && <GroupDetailsPanel key={group.id+":"+groupPanel}
+        {tabActive && groupPanel === "files" && <SharedMedia key={group.id} peer={group} me={me} request={request} groupMode onClose={()=>setGroupPanel(null)}/>}
+        {tabActive && groupPanel && groupPanel !== "files" && <GroupDetailsPanel key={group.id+":"+groupPanel}
           mode={groupPanel} path={path} request={request}
           onClose={()=>setGroupPanel(null)}/>}
         {tabActive && showMembers && (
@@ -735,7 +806,7 @@ export function GroupConversation({ group, onBack, active: tabActive = true }) {
         <input type="file" ref={gifInput} accept=".gif,image/gif" onChange={pickMedia} hidden/>
         {tabActive && captureMode && <ChatCapture mode={captureMode} onClose={()=>setCaptureMode(null)} onSelect={value=>{chooseMedia(value);setCaptureMode(null);}}/>}
         {media && <div className="gc-media-pending dm-pending-file">
-          {mediaPreview ? (/\.(webm|mp4)$/i.test(media.name) ? <video className="chat-media-video" src={mediaPreview} controls playsInline/> : <img src={mediaPreview} alt="Attachment preview"/>) : <FileText size={23}/>}
+          {mediaPreview ? (/\.(weba|m4a)$/i.test(media.name) ? <audio src={mediaPreview} controls style={{maxWidth:"100%"}}/> : /\.(webm|mp4)$/i.test(media.name) ? <video className="chat-media-video" src={mediaPreview} controls playsInline/> : <img src={mediaPreview} alt="Attachment preview"/>) : <FileText size={23}/>}
           <span><strong>{media.name}</strong><small>{Math.max(1,Math.round(media.size/1024))} KB</small></span>
           <button type="button" disabled={sending} onClick={()=>setMedia(null)} aria-label="Remove attachment"><X size={18}/></button>
         </div>}
@@ -815,6 +886,7 @@ function GroupMemberManager({ group, me, onClose, onDeleted, onCountChange }) {
   const isPrivate=(details?.scope||group.scope)==="team";
   const canEdit=details?.canEdit===true;
   const path="/channels/"+group.id;
+
 
   useEffect(()=>{
     let alive=true;

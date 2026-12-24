@@ -38,6 +38,8 @@ function createDirectMessageRoutes(db = pool, authSession = authenticateSession)
     return async function directMessageRoutes(req, res, path) {
         if (!path.startsWith("/communication/")) return false;
         const match = /^\/communication\/direct\/([0-9]+)$/.exec(path);
+        const media = /^\/communication\/direct\/([0-9]+)\/media$/.exec(path);
+        const mediaRequest = media && req.method === "GET";
         const upload = /^\/communication\/direct\/([0-9]+)\/file$/.exec(path);
         const file = /^\/communication\/files\/([0-9]+)$/.exec(path);
         const uploadRequest = upload && req.method === "POST";
@@ -46,7 +48,7 @@ function createDirectMessageRoutes(db = pool, authSession = authenticateSession)
         const readRequest = read && req.method === "POST";
         const directory = path === "/communication/users" && req.method === "GET";
         const inbox = path === "/communication/inbox" && req.method === "GET";
-        if (!directory && !inbox && !uploadRequest && !fileRequest && !readRequest && !(match && ["GET", "POST"].includes(req.method))) {
+        if (!mediaRequest && !directory && !inbox && !uploadRequest && !fileRequest && !readRequest && !(match && ["GET", "POST"].includes(req.method))) {
             send(res, 404, { success: false, message: "Communication endpoint not found" });
             return true;
         }
@@ -107,7 +109,7 @@ function createDirectMessageRoutes(db = pool, authSession = authenticateSession)
                 attachments.sendAttachment(req,res,result);
                 return true;
             }
-            const peer = (readRequest ? read : uploadRequest ? upload : match)[1];
+            const peer = (mediaRequest ? media : readRequest ? read : uploadRequest ? upload : match)[1];
             if (!validId(peer) || me === peer) {
                 send(res, 400, { success: false, message: "Invalid recipient" });
                 return true;
@@ -119,6 +121,27 @@ function createDirectMessageRoutes(db = pool, authSession = authenticateSession)
             const user = await db.query("SELECT 1 FROM auth.users WHERE id = $1 AND is_active = TRUE AND is_verified = TRUE", [peer]);
             if (!user.rowCount) {
                 send(res, 404, { success: false, message: "Recipient unavailable" });
+                return true;
+            }
+            if (mediaRequest) {
+                const params = new URL(req.url, "http://localhost").searchParams;
+                const before = params.get("before");
+                if (before !== null && !validId(before)) {
+                    send(res,400,{success:false,message:"Invalid cursor"});
+                    return true;
+                }
+                const result = await db.query(`
+                    SELECT ${attachments.joinedMessageFields}
+                    FROM communication.direct_messages m
+                    LEFT JOIN communication.direct_attachments a ON a.message_id=m.id
+                    WHERE ((m.sender_id=$1 AND m.recipient_id=$2) OR
+                           (m.sender_id=$2 AND m.recipient_id=$1))
+                      AND ($3::bigint IS NULL OR m.id < $3::bigint)
+                      AND (a.message_id IS NOT NULL OR m.body ~* 'https?://')
+                    ORDER BY m.id DESC LIMIT 51
+                `,[me,peer,before]);
+                const rows=result.rows.slice(0,50);
+                send(res,200,{success:true,data:{rows,nextCursor:result.rows.length>50?rows.at(-1).id:null}});
                 return true;
             }
             if (readRequest) {

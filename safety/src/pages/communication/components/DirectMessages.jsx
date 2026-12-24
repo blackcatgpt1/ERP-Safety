@@ -20,8 +20,9 @@ import { useAuth } from "../../../contexts/AuthContext";
 import { useLocation, useNavigate } from "react-router-dom";
 import { API_BASE } from "../../../config/api";
 import "./DirectMessages.css";
+import SharedMedia from "./SharedMedia";
 import ImagePreview from "./ImagePreview";
-import EmojiPicker, {isSingleEmoji} from "./EmojiPicker";
+import EmojiPicker, { isSingleEmoji } from "./EmojiPicker";
 import ChatCapture, { CaptureButtons } from "./ChatCapture";
 import GifPicker, {
   parseGiphy,
@@ -30,6 +31,7 @@ import GifPicker, {
   GifMessage,
 } from "./GifPicker";
 import ConversationPinMenu from "./ConversationPinMenu";
+import ChatActions from "./ChatActions";
 import {
   useChatUnread,
   UnreadBadge,
@@ -37,11 +39,11 @@ import {
 import UserAvatar from "../../../components/UserAvatar";
 import { useChatCalls } from "./ChatCalls";
 function Initial({ name }) {
-    return (
-        <span className="dm-avatar">
-            {(name || "?").trim().slice(0, 1).toUpperCase()}
-        </span>
-    );
+  return (
+    <span className="dm-avatar">
+      {(name || "?").trim().slice(0, 1).toUpperCase()}
+    </span>
+  );
 }
 
 async function request(path, options = {}) {
@@ -61,7 +63,7 @@ async function request(path, options = {}) {
 }
 const MAX_FILE_BYTES = 4 * 1024 * 1024;
 const FILE_ACCEPT =
-  ".jpg,.jpeg,.png,.webp,.gif,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip,.7z,.webm,.mp4";
+  ".jpg,.jpeg,.png,.webp,.gif,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip,.7z,.webm,.mp4,.weba,.m4a";
 function readBase64(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -79,9 +81,21 @@ function Attachment({ file, onPreview }) {
   const url = API_BASE + "/communication/files/" + encodeURIComponent(file.id);
   const image = file.mime?.startsWith("image/");
   const video = file.mime?.startsWith("video/");
+  const audio = file.mime?.startsWith("audio/");
   return (
     <div className="dm-attachment">
-      {video && <video className="chat-media-video" src={url} controls playsInline preload="metadata" /> }
+      {audio && (
+        <audio src={url} controls preload="none" style={{ maxWidth: "100%" }} />
+      )}
+      {video && (
+        <video
+          className="chat-media-video"
+          src={url}
+          controls
+          playsInline
+          preload="metadata"
+        />
+      )}
       {image && (
         <button
           type="button"
@@ -121,33 +135,68 @@ function locateNewBoundary(data, peerId, firstLoad, seen, highWater) {
     )?.id || null
   );
 }
-function CallRecord({record,me}){
-  const own=String(record.callerId)===String(me);
-  const video=record.kind==="video";
-  const completed=record.status==="ended" && record.acceptedAt!=null;
-  const status=completed?"การโทรเสร็จสิ้น":record.status==="declined"?"ปฏิเสธสาย":record.status==="missed"?"ไม่ได้รับสาย":"ยกเลิกการโทร";
-  const sec=Math.max(0,Math.floor(Number(record.durationSeconds)||0));
-  const hours=Math.floor(sec/3600),minutes=Math.floor((sec%3600)/60),remaining=sec%60;
-  const duration=(hours?hours+" ชม. ":"")+(minutes?minutes+" นาที ":"")+remaining+" วินาที";
-  const Icon=video?Video:Phone;
-  return <article className={"dm-call-record-wrap"+(own?" dm-call-record-own":"")}>
-    <div className={"dm-call-record"+(completed?" dm-call-completed":"")}>
-      <span className="dm-call-record-icon"><Icon size={21}/></span>
-      <div className="dm-call-record-info">
-        <strong>{status}</strong>
-        <span>{video?"วิดีโอคอล":"โทรด้วยเสียง"} · {own?"สายออก":"สายเข้า"}</span>
-        {completed&&<b className="dm-call-duration">{duration}</b>}
-        <time dateTime={record.endedAt}>{new Date(record.endedAt).toLocaleString("th-TH",{dateStyle:"short",timeStyle:"short"})}</time>
+function CallRecord({ record, me }) {
+  const own = String(record.callerId) === String(me);
+  const video = record.kind === "video";
+  const completed = record.status === "ended" && record.acceptedAt != null;
+  const status = completed
+    ? "การโทรเสร็จสิ้น"
+    : record.status === "declined"
+      ? "ปฏิเสธสาย"
+      : record.status === "missed"
+        ? "ไม่ได้รับสาย"
+        : "ยกเลิกการโทร";
+  const sec = Math.max(0, Math.floor(Number(record.durationSeconds) || 0));
+  const hours = Math.floor(sec / 3600),
+    minutes = Math.floor((sec % 3600) / 60),
+    remaining = sec % 60;
+  const duration =
+    (hours ? hours + " ชม. " : "") +
+    (minutes ? minutes + " นาที " : "") +
+    remaining +
+    " วินาที";
+  const Icon = video ? Video : Phone;
+  return (
+    <article
+      className={"dm-call-record-wrap" + (own ? " dm-call-record-own" : "")}
+    >
+      <div
+        className={"dm-call-record" + (completed ? " dm-call-completed" : "")}
+      >
+        <span className="dm-call-record-icon">
+          <Icon size={21} />
+        </span>
+        <div className="dm-call-record-info">
+          <strong>{status}</strong>
+          <span>
+            {video ? "วิดีโอคอล" : "โทรด้วยเสียง"} ·{" "}
+            {own ? "สายออก" : "สายเข้า"}
+          </span>
+          {completed && <b className="dm-call-duration">{duration}</b>}
+          <time dateTime={record.endedAt}>
+            {new Date(record.endedAt).toLocaleString("th-TH", {
+              dateStyle: "short",
+              timeStyle: "short",
+            })}
+          </time>
+        </div>
       </div>
-    </div>
-  </article>;
+    </article>
+  );
 }
-function Conversation({ peer, me, onBack, active = true }) {
-  const {startCall,busy:callBusy,ready:callReady}=useChatCalls();
+export function Conversation({
+  peer,
+  me,
+  onBack,
+  active = true,
+  pinned,
+  onTogglePin,
+}) {
+  const { startCall, busy: callBusy, ready: callReady } = useChatCalls();
   const [items, setItems] = useState([]);
-  const [callHistory,setCallHistory]=useState([]);
-  const [callHistoryLoading,setCallHistoryLoading]=useState(true);
-  const [callHistoryError,setCallHistoryError]=useState("");
+  const [callHistory, setCallHistory] = useState([]);
+  const [callHistoryLoading, setCallHistoryLoading] = useState(true);
+  const [callHistoryError, setCallHistoryError] = useState("");
   const [showGifPicker, setShowGifPicker] = useState(false);
   const [selectedGif, setSelectedGif] = useState(null);
   const giphyMessages = useGiphyMessages(items);
@@ -162,6 +211,10 @@ function Conversation({ peer, me, onBack, active = true }) {
   const dividerRef = useRef(null);
   const initialJump = useRef(false);
   const [viewer, setViewer] = useState(null);
+  const [mediaOpen, setMediaOpen] = useState(false);
+  useEffect(() => {
+    if (!active) setMediaOpen(false);
+  }, [active, peer.id]);
   const { markThrough } = useChatUnread();
   const readRequested = useRef("0");
   const [draft, setDraft] = useState("");
@@ -170,15 +223,17 @@ function Conversation({ peer, me, onBack, active = true }) {
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState("");
   const [file, setFile] = useState(null);
-  const [captureMode,setCaptureMode]=useState(null);
-  useEffect(()=>{if(!active)setCaptureMode(null);},[active]);
+  const [captureMode, setCaptureMode] = useState(null);
+  useEffect(() => {
+    if (!active) setCaptureMode(null);
+  }, [active]);
   const [preview, setPreview] = useState("");
   const [showStickers, setShowStickers] = useState(false);
   const fileInput = useRef(null),
     imageInput = useRef(null),
     gifInput = useRef(null);
   useEffect(() => {
-    if (!file || !/\.(jpg|jpeg|png|webp|gif)$/i.test(file.name)) {
+    if (!file || !/\.(jpg|jpeg|png|webp|gif|weba|m4a)$/i.test(file.name)) {
       setPreview("");
       return;
     }
@@ -296,31 +351,53 @@ function Conversation({ peer, me, onBack, active = true }) {
       refreshRef.current = null;
     };
   }, [peer.id, active]);
-  useEffect(()=>{
-    if(!active)return;
-    const ctrl=new AbortController();
-    let timer,running=false,queued=false;
-    async function refreshHistory(){
-      if(ctrl.signal.aborted)return;
-      if(running){queued=true;return;}
-      running=true;clearTimeout(timer);
-      try{
-        const rows=await request("/calls/history/"+peer.id,{signal:ctrl.signal});
-        if(ctrl.signal.aborted)return;
-        const box=scroller.current;
-        shouldScroll.current=!box||box.scrollHeight-box.scrollTop-box.clientHeight<100;
-        setCallHistory(previous=>JSON.stringify(previous)===JSON.stringify(rows)?previous:rows);
+  useEffect(() => {
+    if (!active) return;
+    const ctrl = new AbortController();
+    let timer,
+      running = false,
+      queued = false;
+    async function refreshHistory() {
+      if (ctrl.signal.aborted) return;
+      if (running) {
+        queued = true;
+        return;
+      }
+      running = true;
+      clearTimeout(timer);
+      try {
+        const rows = await request("/calls/history/" + peer.id, {
+          signal: ctrl.signal,
+        });
+        if (ctrl.signal.aborted) return;
+        const box = scroller.current;
+        shouldScroll.current =
+          !box || box.scrollHeight - box.scrollTop - box.clientHeight < 100;
+        setCallHistory((previous) =>
+          JSON.stringify(previous) === JSON.stringify(rows) ? previous : rows,
+        );
         setCallHistoryError("");
-      }catch(e){if(!ctrl.signal.aborted)setCallHistoryError(e.message);}
-      finally{
-        running=false;
-        if(!ctrl.signal.aborted){setCallHistoryLoading(false);if(queued){queued=false;refreshHistory();}else timer=setTimeout(refreshHistory,4000);}
+      } catch (e) {
+        if (!ctrl.signal.aborted) setCallHistoryError(e.message);
+      } finally {
+        running = false;
+        if (!ctrl.signal.aborted) {
+          setCallHistoryLoading(false);
+          if (queued) {
+            queued = false;
+            refreshHistory();
+          } else timer = setTimeout(refreshHistory, 4000);
+        }
       }
     }
     refreshHistory();
-    window.addEventListener("safety-call-history-refresh",refreshHistory);
-    return ()=>{ctrl.abort();clearTimeout(timer);window.removeEventListener("safety-call-history-refresh",refreshHistory);};
-  },[peer.id,active]);
+    window.addEventListener("safety-call-history-refresh", refreshHistory);
+    return () => {
+      ctrl.abort();
+      clearTimeout(timer);
+      window.removeEventListener("safety-call-history-refresh", refreshHistory);
+    };
+  }, [peer.id, active]);
   useEffect(() => {
     if (!active) return;
     if (initialJump.current && dividerRef.current) {
@@ -430,10 +507,10 @@ function Conversation({ peer, me, onBack, active = true }) {
     newBoundary === null
       ? -1
       : items.findIndex((item) => BigInt(item.id) >= BigInt(newBoundary));
-  const timeline=[
-    ...items.map((item,index)=>({item,index,at:item.createdAt})),
-    ...callHistory.map(call=>({call,at:call.endedAt}))
-  ].sort((a,b)=>new Date(a.at)-new Date(b.at));
+  const timeline = [
+    ...items.map((item, index) => ({ item, index, at: item.createdAt })),
+    ...callHistory.map((call) => ({ call, at: call.endedAt })),
+  ].sort((a, b) => new Date(a.at) - new Date(b.at));
   return (
     <section className="dm-conversation">
       <header className="dm-conversation-header">
@@ -447,18 +524,48 @@ function Conversation({ peer, me, onBack, active = true }) {
           <small>Direct message · @{peer.username}</small>
         </div>
         <div className="dm-call-actions">
-          <button type="button" className="dm-call-trigger" disabled={!callReady || callBusy}
+          {active && (
+            <ChatActions
+              key={peer.id}
+              peer={peer}
+              me={me}
+              items={items}
+              pinned={pinned}
+              onTogglePin={onTogglePin}
+              onMedia={() => setMediaOpen(true)}
+            />
+          )}
+          <button
+            type="button"
+            className="dm-call-trigger"
+            disabled={!callReady || callBusy}
             title={callReady ? "โทรด้วยเสียง" : "เบราว์เซอร์ไม่รองรับระบบโทร"}
-            aria-label="โทรด้วยเสียง" onClick={() => startCall(peer,"voice")}>
-            <Phone size={19}/>
+            aria-label="โทรด้วยเสียง"
+            onClick={() => startCall(peer, "voice")}
+          >
+            <Phone size={19} />
           </button>
-          <button type="button" className="dm-call-trigger" disabled={!callReady || callBusy}
+          <button
+            type="button"
+            className="dm-call-trigger"
+            disabled={!callReady || callBusy}
             title={callReady ? "วิดีโอคอล" : "เบราว์เซอร์ไม่รองรับระบบโทร"}
-            aria-label="วิดีโอคอล" onClick={() => startCall(peer,"video")}>
-            <Video size={20}/>
+            aria-label="วิดีโอคอล"
+            onClick={() => startCall(peer, "video")}
+          >
+            <Video size={20} />
           </button>
-          <button type="button" className="dm-refresh" onClick={() => {refreshRef.current?.();window.dispatchEvent(new Event("safety-call-history-refresh"));}} title="Refresh messages" aria-label="Refresh messages">
-            <RefreshCw size={17}/>
+          <button
+            type="button"
+            className="dm-refresh"
+            onClick={() => {
+              refreshRef.current?.();
+              window.dispatchEvent(new Event("safety-call-history-refresh"));
+            }}
+            title="Refresh messages"
+            aria-label="Refresh messages"
+          >
+            <RefreshCw size={17} />
           </button>
         </div>
       </header>
@@ -468,7 +575,11 @@ function Conversation({ peer, me, onBack, active = true }) {
         </div>
       )}
       <div className="dm-feed" ref={scroller}>
-        {callHistoryError && <p className="dm-call-history-error" role="status">ไม่สามารถโหลดประวัติการโทร: {callHistoryError}</p>}
+        {callHistoryError && (
+          <p className="dm-call-history-error" role="status">
+            ไม่สามารถโหลดประวัติการโทร: {callHistoryError}
+          </p>
+        )}
         {loading || (callHistoryLoading && !items.length) ? (
           <p className="dm-muted">Loading messages…</p>
         ) : !timeline.length && !error ? (
@@ -478,8 +589,9 @@ function Conversation({ peer, me, onBack, active = true }) {
             <span>Send a message to {peer.name}.</span>
           </div>
         ) : null}
-        {timeline.map(({item,index,call}) => {
-          if(call)return <CallRecord key={"call:"+call.id} record={call} me={me}/>;
+        {timeline.map(({ item, index, call }) => {
+          if (call)
+            return <CallRecord key={"call:" + call.id} record={call} me={me} />;
           const own = String(item.senderId) === me;
           const gif = !item.attachment ? parseGiphy(item.text) : null;
           return (
@@ -575,7 +687,11 @@ function Conversation({ peer, me, onBack, active = true }) {
         {file && (
           <div className="dm-pending-file">
             {preview ? (
-              <img src={preview} alt="Attachment preview" />
+              /\.(weba|m4a)$/i.test(file.name) ? (
+                <audio src={preview} controls style={{ maxWidth: "100%" }} />
+              ) : (
+                <img src={preview} alt="Attachment preview" />
+              )
             ) : (
               <FileText size={23} />
             )}
@@ -624,9 +740,28 @@ function Conversation({ peer, me, onBack, active = true }) {
             }}
           />
         )}
-        {active && showStickers && <EmojiPicker accountId={me} disabled={sending}
-          onClose={()=>setShowStickers(false)} onSelect={emoji=>setDraft(value=>(value+emoji).length<=4000?value+emoji:value)}/>}
-        {active && captureMode && <ChatCapture mode={captureMode} onClose={()=>setCaptureMode(null)} onSelect={value=>{chooseFile(value);setCaptureMode(null);}}/>}
+        {active && showStickers && (
+          <EmojiPicker
+            accountId={me}
+            disabled={sending}
+            onClose={() => setShowStickers(false)}
+            onSelect={(emoji) =>
+              setDraft((value) =>
+                (value + emoji).length <= 4000 ? value + emoji : value,
+              )
+            }
+          />
+        )}
+        {active && captureMode && (
+          <ChatCapture
+            mode={captureMode}
+            onClose={() => setCaptureMode(null)}
+            onSelect={(value) => {
+              chooseFile(value);
+              setCaptureMode(null);
+            }}
+          />
+        )}
         <div className="dm-media-tools">
           <button
             type="button"
@@ -644,7 +779,14 @@ function Conversation({ peer, me, onBack, active = true }) {
           >
             <Image size={18} />
           </button>
-          <CaptureButtons disabled={sending} onOpen={mode=>{setShowStickers(false);setShowGifPicker(false);setCaptureMode(mode);}}/>
+          <CaptureButtons
+            disabled={sending}
+            onOpen={(mode) => {
+              setShowStickers(false);
+              setShowGifPicker(false);
+              setCaptureMode(mode);
+            }}
+          />
           <button
             type="button"
             title="Search GIFs"
@@ -707,6 +849,15 @@ function Conversation({ peer, me, onBack, active = true }) {
         </div>
         <small>Enter to send · Shift + Enter for a new line</small>
       </form>
+      {active && mediaOpen && (
+        <SharedMedia
+          key={peer.id}
+          peer={peer}
+          me={me}
+          request={request}
+          onClose={() => setMediaOpen(false)}
+        />
+      )}
       {active && viewer && (
         <ImagePreview
           key={viewer.id}
@@ -869,6 +1020,10 @@ export default function DirectMessages({
             }
             me={String(user?.id)}
             active={active && tab.key === selectedKey}
+            pinned={isPinned("dm", tab.room.id)}
+            onTogglePin={
+              onTogglePin ? () => onTogglePin("dm", tab.room.id) : undefined
+            }
             onBack={onBack}
           />
         </div>

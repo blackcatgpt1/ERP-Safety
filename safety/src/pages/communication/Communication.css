@@ -755,3 +755,24 @@
 .sc-pin-menu button svg { flex-shrink: 0; color: var(--sc-primary); }
 .sc-app .sc-pin-menu button:focus-visible,
 .sc-app .sc-pin-row button:focus-visible { outline: 2px solid var(--sc-primary); outline-offset: -2px; }
+
+/* Multi conversation workspace */
+.sc-window-toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 10px;border-bottom:1px solid var(--sc-border);background:var(--sc-topbar);flex-shrink:0}
+.sc-window-toolbar button{font-size:12px;border:1px solid var(--sc-border);border-radius:6px;padding:5px 9px;color:var(--sc-text)}
+.sc-multi-windows{display:flex;flex:1;min-height:0;min-width:0;overflow-x:auto;align-items:stretch;gap:6px;padding:6px}
+.sc-multi-window{display:flex;flex-direction:column;flex:0 0 auto;width:calc(var(--sc-window-width) - 6px);min-width:min(360px,100%);max-width:100%;min-height:0;overflow:auto;resize:horizontal;border:1px solid var(--sc-border);border-radius:8px;background:var(--sc-bg);box-sizing:border-box}
+.sc-multi-window[hidden]{display:none!important}
+.sc-window-title{display:flex;align-items:center;gap:5px;padding:5px 8px;background:var(--sc-topbar);border-bottom:1px solid var(--sc-border);flex-shrink:0}
+.sc-window-title strong{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc-window-title button{width:26px;height:26px;padding:0;font-size:18px;flex-shrink:0}
+.sc-multi-window .dm-conversation-header{padding:8px;flex-wrap:wrap;gap:5px}
+.sc-multi-window .dm-feed{padding:12px}
+@media(max-width:760px){.sc-multi-window{width:100%;min-width:100%;resize:none;scroll-snap-align:start}.sc-multi-windows{scroll-snap-type:x mandatory}}
+
+.sc-brand-logo {
+    width: 42px;
+    height: 42px;
+    object-fit: contain;
+    flex-shrink: 0;
+    border-radius: 8px;
+}

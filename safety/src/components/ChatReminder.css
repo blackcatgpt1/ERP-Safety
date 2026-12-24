@@ -1,0 +1,156 @@
+.scr-dialog,
+.scr-toast {
+  background: var(--sc-topbar, #fff);
+  color: var(--sc-text, #243247);
+  border: 1px solid #cbd5e1;
+  border-radius: 14px;
+  padding: 20px;
+  font: inherit;
+  box-sizing: border-box;
+  box-shadow: 0 12px 40px #0003;
+}
+.scr-dialog {
+  width: min(540px, 94vw);
+  max-height: 85vh;
+  overflow: auto;
+  margin: auto;
+}
+.scr-dialog::backdrop {
+  background: #0007;
+}
+.scr-dialog header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.scr-dialog form,
+.scr-dialog label {
+  display: grid;
+  gap: 8px;
+}
+.scr-dialog form {
+  margin-top: 16px;
+  gap: 14px;
+}
+.scr-dialog input,
+.scr-dialog select,
+.scr-dialog textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px;
+  border: 1px solid #94a3b8;
+  border-radius: 7px;
+  background: inherit;
+  color: inherit;
+  font: inherit;
+}
+.scr-dialog button,
+.scr-toast button {
+  padding: 8px 12px;
+  border: 1px solid #94a3b8;
+  border-radius: 7px;
+  background: inherit;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.scr-dialog button:disabled,
+.scr-toast button:disabled {
+  opacity: 0.5;
+}
+.scr-dialog button[type="submit"],
+.scr-toast button:first-child {
+  background: #635bce;
+  color: white;
+  border-color: #635bce;
+}
+.scr-dialog article {
+  border-top: 1px solid #94a3b8;
+  padding: 12px 0;
+  overflow-wrap: anywhere;
+}
+.scr-dialog p,
+.scr-toast p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.scr-toast {
+  position: fixed;
+  top: 80px;
+  right: 16px;
+  width: min(390px, calc(100vw - 32px));
+  z-index: 21000;
+}
+.scr-toast div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+
+.sc-app .scr-dialog button,
+.scr-dialog button {
+    width: auto !important;
+    height: auto !important;
+    min-width: 80px;
+    min-height: 38px;
+    padding: 10px 18px !important;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    white-space: nowrap !important;
+    word-break: normal !important;
+    overflow: visible !important;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.5;
+    cursor: pointer;
+    transition: background 0.15s;
+}
+
+.sc-app .scr-dialog button[type="submit"],
+.scr-dialog button[type="submit"] {
+    width: 100% !important;
+    min-height: 44px;
+    background: #635bce !important;
+    color: #ffffff !important;
+    border: 1px solid #635bce !important;
+    font-weight: 600;
+}
+
+.scr-dialog button[type="submit"]:not(:disabled):hover {
+    background: #5149b8 !important;
+}
+
+.scr-dialog header button {
+    min-width: 60px;
+    border: 1px solid #d1d5db;
+}
+
+.scr-dialog article button {
+    margin-top: 8px;
+    margin-right: 8px;
+    border: 1px solid #d1d5db;
+}
+
+.scr-dialog article button:hover {
+    background: #80808012;
+}
+
+.scr-dialog button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.scr-dialog article {
+    padding: 16px 0;
+}
+
+.scr-dialog {
+    max-height: 85dvh;
+    overflow-y: auto;
+}

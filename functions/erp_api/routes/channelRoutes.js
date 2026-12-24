@@ -49,7 +49,7 @@ function createChannelRoutes(db = pool, authenticate = authenticateSession) {
   return async function channelRoutes(req, res, path) {
     if (!/^\/communication\/channels(?:\/|$)/.test(path)) return false;
     const match =
-      /^\/communication\/channels\/([0-9]+)\/(messages|members|details|read|manage|file|files(?:\/[0-9]+)?)$/.exec(
+      /^\/communication\/channels\/([0-9]+)\/(messages|members|details|media|read|manage|file|files(?:\/[0-9]+)?)$/.exec(
         path,
       );
     const list = path === "/communication/channels";
@@ -60,7 +60,7 @@ function createChannelRoutes(db = pool, authenticate = authenticateSession) {
         !(list && ["GET", "POST"].includes(req.method)) &&
         !(
           match &&
-          ((req.method === "GET" && (["messages","members","details","files"].includes(match[2]) || match[2].startsWith("files/"))) ||
+          ((req.method === "GET" && (["messages","members","details","files","media"].includes(match[2]) || match[2].startsWith("files/"))) ||
             (["messages", "read", "manage", "file"].includes(match[2]) &&
               req.method === "POST"))
         )
@@ -221,6 +221,22 @@ function createChannelRoutes(db = pool, authenticate = authenticateSession) {
         if (!result.rowCount) throw fail(404, "Channel unavailable");
         const group = result.rows[0];
         send(res,200,{success:true,data:{...group,canEdit:group.ownerId===me && hasPermission(auth.user,"communication.edit")}});
+        return true;
+      }
+      if (match[2] === "media") {
+        const before = new URL(req.url,"http://localhost").searchParams.get("before");
+        if (before !== null && !validId(before)) throw fail(400,"Invalid media cursor");
+        const result = await db.query(
+          `SELECT ${mediaFields} FROM communication.channel_messages m
+           JOIN auth.users u ON u.id=m.sender_id
+           JOIN communication.channels c ON c.id=m.channel_id
+           LEFT JOIN communication.channel_attachments a ON a.message_id=m.id
+           WHERE m.channel_id=$2 AND ${access}
+             AND ($3::bigint IS NULL OR m.id < $3)
+             AND (a.message_id IS NOT NULL OR m.body ~* 'https?://')
+           ORDER BY m.id DESC LIMIT 51`, [me,id,before]);
+        const rows = result.rows.slice(0,50);
+        send(res,200,{success:true,data:{rows,nextCursor:result.rows.length>50 ? rows[49].id : null}});
         return true;
       }
       if (match[2] === "files") {

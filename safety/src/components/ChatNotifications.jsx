@@ -5,6 +5,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { useChatUnread } from "../contexts/ChatUnreadContext";
 import { API_BASE } from "../config/api";
 import "./ChatNotifications.css";
+import { ReminderFeed } from "./ChatReminder";
 
 function notificationsEnabled() {
   try {
@@ -198,6 +199,6 @@ export default function ChatNotifications() {
             "communication",
             "communication.view"
         )
-        ? <NotificationFeed key={String(user.id)} />
+        ? <><NotificationFeed key={String(user.id)} /><ReminderFeed key={"reminder-"+user.id}/></>
         : null;
 }

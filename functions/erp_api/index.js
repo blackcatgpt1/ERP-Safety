@@ -8,6 +8,7 @@ const localAuthRoutes = require("./routes/localAuthRoutes");
 const passkeyRoutes = require("./routes/passkeyRoutes");
 const directMessageRoutes = require("./routes/directMessageRoutes");
 const channelRoutes = require("./routes/channelRoutes");
+const reminderRoutes = require("./routes/reminderRoutes");
 const callRoutes = require("./routes/callRoutes");
 const profileRoutes = require("./routes/profileRoutes");
 
@@ -76,6 +77,10 @@ if (await channelRoutes(req, res, path)) {
 }
 
 if (await callRoutes(req, res, path)) {
+    return;
+}
+
+if (await reminderRoutes(req, res, path)) {
     return;
 }
 

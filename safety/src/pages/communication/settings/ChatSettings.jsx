@@ -38,6 +38,8 @@ export const defaultSettings = {
   accent: "#208c83",
   background: "",
   sidebar: "",
+  topbar: "",
+  rail: "",
   fontSize: 14,
   density: "comfortable",
   sound: true,
@@ -46,6 +48,7 @@ export const defaultSettings = {
   showTime: true,
   showAvatars: true,
   messageStyle: "bubble",
+  chatLayout: "single",
   reduceMotion: false,
   language: "th",
   status: "Online",
@@ -305,6 +308,8 @@ export default function ChatSettings({
       accent: defaultSettings.accent,
       background: "",
       sidebar: "",
+      topbar: "",
+      rail: "",
       fontSize: defaultSettings.fontSize,
       density: defaultSettings.density,
     }));
@@ -565,6 +570,171 @@ export default function ChatSettings({
                   </div>
                 </Panel>
 
+                <Panel
+                  title="ชุดสีสำเร็จรูป"
+                  description="เลือกชุดสีเพื่อเปลี่ยนหน้าตาแชตทันที"
+                >
+                  <div className="cs-preset-grid">
+                    {[
+                      [
+                        "Ocean",
+                        "light",
+                        "#2563eb",
+                        "#f4f8ff",
+                        "#e5edfa",
+                        "#ffffff",
+                        "#dbeafe",
+                      ],
+                      [
+                        "Forest",
+                        "light",
+                        "#15803d",
+                        "#f5faf6",
+                        "#e5f1e8",
+                        "#ffffff",
+                        "#dcece0",
+                      ],
+                      [
+                        "Lavender",
+                        "light",
+                        "#7c3aed",
+                        "#faf7ff",
+                        "#eee7fa",
+                        "#ffffff",
+                        "#e9ddfa",
+                      ],
+                      [
+                        "Midnight",
+                        "dark",
+                        "#818cf8",
+                        "#111827",
+                        "#1e293b",
+                        "#1e293b",
+                        "#0f172a",
+                      ],
+                      [
+                        "Graphite",
+                        "dark",
+                        "#94a3b8",
+                        "#18181b",
+                        "#27272a",
+                        "#27272a",
+                        "#202024",
+                      ],
+                    ].map(
+                      ([
+                        name,
+                        theme,
+                        accent,
+                        background,
+                        sidebar,
+                        topbar,
+                        rail,
+                      ]) => (
+                        <button
+                          type="button"
+                          key={name}
+                          className="cs-preset"
+                          aria-pressed={
+                            settings.theme === theme &&
+                            settings.accent === accent &&
+                            settings.background === background &&
+                            settings.sidebar === sidebar &&
+                            settings.topbar === topbar &&
+                            settings.rail === rail
+                          }
+                          onClick={() =>
+                            setSettings((previous) => ({
+                              ...previous,
+                              theme,
+                              accent,
+                              background,
+                              sidebar,
+                              topbar,
+                              rail,
+                            }))
+                          }
+                        >
+                          <span
+                            className="cs-preset-preview"
+                            style={{ background }}
+                          >
+                            <i style={{ background: rail }} />
+                            <i style={{ background: sidebar }} />
+                            <b style={{ background: accent }} />
+                          </span>
+                          {name}
+                        </button>
+                      ),
+                    )}
+                  </div>
+                </Panel>
+
+
+
+                <Panel title="มุมมองหน้าต่างแชท">
+  <div className="cs-chat-layout-grid">
+    {[
+      {
+        id: "single",
+        title: "แชทเดี่ยว",
+        description: "เปิดหน้าต่างแชททีละหนึ่งการสนทนา",
+        count: 1
+      },
+      {
+        id: "multi",
+        title: "แชทหลายหน้าต่าง",
+        description: "เปิดหลายการสนทนาพร้อมกัน",
+        count: 3
+      }
+    ].map((layout) => (
+      <button
+        key={layout.id}
+        type="button"
+        className={`cs-chat-layout-card ${
+          (settings.chatLayout || "single") === layout.id
+            ? "is-selected"
+            : ""
+        }`}
+        aria-pressed={
+          (settings.chatLayout || "single") === layout.id
+        }
+        onClick={() => update("chatLayout", layout.id)}
+      >
+        <strong>{layout.title}</strong>
+
+        <span>{layout.description}</span>
+
+        <div className="cs-chat-layout-preview">
+          {Array.from({ length: layout.count }, (_, index) => (
+            <div
+              key={index}
+              className="cs-preview-window"
+            >
+              <div className="cs-preview-header">
+                <i />
+                <b />
+              </div>
+
+              <div className="cs-preview-body">
+                <div className="cs-preview-message" />
+                <div className="cs-preview-message outgoing" />
+              </div>
+
+              <div className="cs-preview-input" />
+            </div>
+          ))}
+        </div>
+      </button>
+    ))}
+  </div>
+
+  <Note>
+    สลับระหว่างมุมมองแชทเดี่ยวและหลายหน้าต่าง
+    ด้วย Alt + Enter
+  </Note>
+</Panel>
+
                 {/* WORKSPACE APPEARANCE */}
 
                 <Panel title="รูปแบบพื้นที่สนทนา">
@@ -597,6 +767,25 @@ export default function ChatSettings({
                       onChange={(e) => update("sidebar", e.target.value)}
                     />
                   </label>
+
+                  {[
+                    ["topbar", "แถบด้านบน", isLight ? "#ffffff" : "#192c3d"],
+                    [
+                      "rail",
+                      "แถบเมนูด้านซ้าย",
+                      isLight ? "#e8eef4" : "#142330",
+                    ],
+                  ].map(([key, label, fallback]) => (
+                    <label className="cs-setting-row" key={key}>
+                      <strong>{label}</strong>
+                      <input
+                        type="color"
+                        aria-label={label}
+                        value={settings[key] || fallback}
+                        onChange={(e) => update(key, e.target.value)}
+                      />
+                    </label>
+                  ))}
 
                   <Note>
                     เลือกสีพื้นหลังที่อ่านได้ชัดเจน
@@ -672,6 +861,19 @@ export default function ChatSettings({
 
             {activeTab === "chat" && (
               <>
+                <Panel title="หน้าต่างสนทนา">
+                  <label className="cs-setting-row">
+                    <strong>รูปแบบหน้าต่างแชท</strong>
+                    <select
+                      value={settings.chatLayout || "single"}
+                      onChange={(e) => update("chatLayout", e.target.value)}
+                    >
+                      <option value="single">Single Chat</option>
+                      <option value="multi">Multi Chat (สูงสุด 3)</option>
+                    </select>
+                  </label>
+                  <Note>สลับรูปแบบด้วย Alt + Enter</Note>
+                </Panel>
                 <Panel title="การส่งข้อความ">
                   <Toggle
                     label="Enter เพื่อส่งข้อความ"
@@ -965,7 +1167,7 @@ export default function ChatSettings({
           <footer className="cs-footer">
             <span>
               <Check size={16} />
-              บันทึกค่าบนอุปกรณ์นี้อัตโนมัติ
+              บันทึกแยกตามบัญชีบนเบราว์เซอร์นี้อัตโนมัติ
             </span>
 
             <button type="button" onClick={onClose}>

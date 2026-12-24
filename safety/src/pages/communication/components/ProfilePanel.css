@@ -1,0 +1,215 @@
+.sc-app .spp-panel {
+    position: fixed;
+    inset: 0 0 0 auto;
+    margin: 0;
+    padding: 0;
+    width: min(460px, 100vw);
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    box-sizing: border-box;
+    border: 0;
+    border-left: 1px solid var(--sc-border);
+    background: var(--sc-sidebar);
+    color: var(--sc-text);
+    box-shadow: -12px 0 45px #0003;
+    font: inherit;
+    overflow: hidden;
+}
+
+.spp-panel[open] {
+    display: flex;
+    flex-direction: column;
+    animation: spp-slide .2s ease-out;
+}
+
+.spp-panel::backdrop {
+    background: #0005;
+}
+
+.spp-panel * {
+    box-sizing: border-box;
+}
+
+.spp-header {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 32px 24px 24px;
+    background: var(--sc-topbar);
+    border-bottom: 1px solid var(--sc-border);
+}
+
+.sc-app .spp-close {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    color: var(--sc-muted);
+}
+
+.spp-header h2 {
+    font-size: 19px;
+    margin: 14px 0 5px;
+    font-weight: 600;
+}
+
+.spp-header p {
+    margin: 0 0 6px;
+    font-size: 14px;
+    color: var(--sc-muted);
+    overflow-wrap: anywhere;
+}
+
+.spp-header small {
+    color: var(--sc-muted);
+    font-size: 12px;
+}
+
+.spp-status {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    max-width: 320px;
+    margin-top: 22px;
+    padding: 10px 14px;
+    border: 1px solid var(--sc-border);
+    border-radius: 8px;
+    background: var(--sc-bg);
+}
+
+.spp-status select {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    color: var(--sc-text);
+    outline: none;
+    font: inherit;
+    cursor: pointer;
+}
+
+.spp-status option {
+    background: var(--sc-sidebar);
+    color: var(--sc-text);
+}
+
+.spp-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.spp-online { background: #22c55e; }
+.spp-away { background: #f59e0b; }
+.spp-busy { background: #ef4444; }
+.spp-offline { background: #94a3b8; }
+
+.spp-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 10px 22px 24px;
+}
+
+.spp-section {
+    padding: 18px 0;
+    border-bottom: 1px solid var(--sc-border);
+}
+
+.spp-section h3 {
+    margin: 0 0 14px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--sc-text);
+}
+
+.spp-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+}
+
+.sc-app .spp-grid button {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px;
+    width: 100%;
+    min-height: 48px;
+    padding: 10px;
+    border-radius: 8px;
+    border: 0;
+    background: transparent;
+    color: var(--sc-text);
+    font-size: 13px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.spp-grid button svg {
+    color: var(--sc-muted);
+    flex-shrink: 0;
+}
+
+.sc-app .spp-grid button:hover {
+    background: var(--sc-active);
+    color: var(--sc-primary);
+}
+
+.spp-grid button:hover svg {
+    color: var(--sc-primary);
+}
+
+.sc-app .spp-panel button:focus-visible,
+.spp-status select:focus-visible {
+    outline: 2px solid var(--sc-primary);
+    outline-offset: 2px;
+}
+
+.sc-app .spp-back {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    margin-top: 24px;
+    padding: 12px;
+    border: 1px solid var(--sc-border);
+    border-radius: 8px;
+    color: var(--sc-text);
+}
+
+.spp-footer {
+    padding: 18px;
+    border-top: 1px solid var(--sc-border);
+    color: var(--sc-muted);
+    font-size: 12px;
+    text-align: center;
+}
+
+@keyframes spp-slide {
+    from { transform: translateX(100%); }
+    to { transform: translateX(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .spp-panel[open] {
+        animation: none;
+    }
+}
+
+@media (max-width: 480px) {
+    .spp-body {
+        padding: 10px 14px 20px;
+    }
+
+    .sc-app .spp-grid button {
+        font-size: 12px;
+        padding: 8px;
+    }
+}

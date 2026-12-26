@@ -1,0 +1,246 @@
+
+.crm-form-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    display: flex;
+    justify-content: flex-end;
+    background: rgba(15, 23, 42, 0.38);
+}
+
+.crm-form-drawer {
+    display: flex;
+    flex-direction: column;
+    width: 760px;
+    max-width: 100%;
+    height: 100%;
+    background: #ffffff;
+    color: #172033;
+    box-shadow: -12px 0 40px rgba(15, 23, 42, 0.12);
+}
+
+.crm-form-drawer * {
+    box-sizing: border-box;
+}
+
+.crm-form-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 24px 28px;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.crm-form-header h2 {
+    margin: 0 0 6px;
+    font-size: 25px;
+    font-weight: 700;
+}
+
+.crm-form-header p {
+    margin: 0;
+    font-size: 13px;
+    color: #64748b;
+}
+
+.crm-form-close {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border: 0;
+    border-radius: 8px;
+    background: #f1f5f9;
+    color: #475569;
+    cursor: pointer;
+}
+
+.crm-form-close:hover:not(:disabled) {
+    background: #e2e8f0;
+}
+
+.crm-form-container {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+}
+
+.crm-form-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 28px;
+}
+
+.crm-form-section {
+    margin-bottom: 30px;
+}
+
+.crm-form-section h3 {
+    margin: 0 0 22px;
+    padding-bottom: 13px;
+    border-bottom: 1px solid #e2e8f0;
+    font-size: 16px;
+    font-weight: 650;
+    color: #172033;
+}
+
+.crm-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px;
+}
+
+.crm-form-field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.crm-form-field.full-width {
+    grid-column: 1 / -1;
+}
+
+.crm-form-field > span,
+.crm-form-field-label {
+    font-size: 13px;
+    font-weight: 500;
+    color: #334155;
+}
+
+.crm-form-required {
+    margin-left: 5px;
+    color: #dc2626;
+}
+
+.crm-form-field input,
+.crm-form-field textarea,
+.crm-form-field select {
+    width: 100%;
+    min-height: 43px;
+    padding: 11px 13px;
+    border: 1px solid #dce2eb;
+    border-radius: 7px;
+    background: #ffffff;
+    color: #172033;
+    font: inherit;
+    font-size: 14px;
+    outline: none;
+}
+
+.crm-form-field textarea {
+    resize: vertical;
+}
+
+.crm-form-field input:focus,
+.crm-form-field textarea:focus,
+.crm-form-field select:focus {
+    border-color: #6366f1;
+    box-shadow: 0 0 0 3px #6366f11a;
+}
+
+.crm-form-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    padding: 20px 28px;
+    border-top: 1px solid #e2e8f0;
+    background: #ffffff;
+}
+
+.crm-form-cancel,
+.crm-form-save {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    min-height: 42px;
+    padding: 10px 22px;
+    border-radius: 7px;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.crm-form-cancel {
+    border: 1px solid #dce2eb;
+    background: #ffffff;
+    color: #475569;
+}
+
+.crm-form-save {
+    border: 1px solid #4f46e5;
+    background: #4f46e5;
+    color: #ffffff;
+}
+
+.crm-form-save:hover:not(:disabled) {
+    background: #4338ca;
+}
+
+.crm-form-cancel:hover:not(:disabled) {
+    background: #f8fafc;
+}
+
+.crm-form-drawer button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.crm-form-error {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px;
+    margin-bottom: 24px;
+    border: 1px solid #fecaca;
+    border-radius: 8px;
+    background: #fef2f2;
+    color: #b91c1c;
+    font-size: 13px;
+}
+
+.crm-form-spinner {
+    animation: crm-form-spin 0.8s linear infinite;
+}
+
+@keyframes crm-form-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (max-width: 600px) {
+    .crm-form-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .crm-form-header,
+    .crm-form-body,
+    .crm-form-footer {
+        padding: 20px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .crm-form-spinner {
+        animation: none;
+    }
+}
+
+.crm-form-field select { cursor: pointer; }
+.crm-form-field select:disabled { cursor: not-allowed; background: #f8fafc; color: #64748b; }
+.crm-form-option-hint { font-size: 12px; color: #64748b; }
+.crm-form-option-warning {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; padding: 12px 14px; margin-bottom: 20px;
+    border: 1px solid #fde68a; border-radius: 7px; background: #fffbeb;
+    color: #92400e; font-size: 13px;
+}
+.crm-form-option-warning button {
+    border: 1px solid #d97706; border-radius: 6px; background: #fff;
+    padding: 6px 12px; color: #92400e; font: inherit; cursor: pointer;
+}

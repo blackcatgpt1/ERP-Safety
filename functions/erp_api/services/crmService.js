@@ -5,10 +5,10 @@ const pool = require("../config/postgres");
 async function getOverview() {
     const result = await pool.query(`
         SELECT
-            (SELECT COUNT(id) FROM crm.accounts) AS accounts,
-            (SELECT COUNT(id) FROM crm.contacts) AS contacts,
-            (SELECT COUNT(id) FROM crm.leads) AS leads,
-            (SELECT COUNT(id) FROM crm.deals) AS deals,
+            (SELECT COUNT(id) FROM crm.accounts WHERE deleted_at IS NULL) AS accounts,
+            (SELECT COUNT(id) FROM crm.contacts WHERE deleted_at IS NULL) AS contacts,
+            (SELECT COUNT(id) FROM crm.leads WHERE deleted_at IS NULL) AS leads,
+            (SELECT COUNT(id) FROM crm.deals WHERE deleted_at IS NULL) AS deals,
             (SELECT COUNT(id) FROM inventory.products) AS products,
             (SELECT COUNT(id) FROM purchasing.vendors) AS vendors
     `);
@@ -31,7 +31,8 @@ async function getPipeline() {
 
         FROM crm.deals
 
-        WHERE closing_date >=
+        WHERE deleted_at IS NULL
+        AND closing_date >=
             DATE_TRUNC('month', CURRENT_DATE)::DATE
 
         AND closing_date <
@@ -56,6 +57,7 @@ async function getLeadSources() {
             COUNT(id) AS total_leads
 
         FROM crm.leads
+        WHERE deleted_at IS NULL
         GROUP BY 1
         ORDER BY total_leads DESC
     `);
@@ -74,6 +76,7 @@ async function getLeadStatuses() {
             COUNT(id) AS total_leads
 
         FROM crm.leads
+        WHERE deleted_at IS NULL
         GROUP BY 1
         ORDER BY total_leads DESC
     `);
@@ -90,7 +93,7 @@ async function getLeads(options = {}) {
 
     const offset = (page - 1) * limit;
 
-    const conditions = [];
+    const conditions = ["l.deleted_at IS NULL"];
     const params = [];
 
     const search = String(options.search || "").trim();

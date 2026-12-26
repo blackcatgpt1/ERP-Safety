@@ -1,194 +1,26 @@
-import {
-  Building2,
-  Users,
-  UserRoundPlus,
-  Handshake,
-  Package,
-  Truck,
-} from "lucide-react";
-
-const cards = [
-  {
-    title: "Accounts",
-    subtitle: "บริษัทลูกค้า",
-    value: 431,
-    icon: Building2,
-    color: "blue",
-  },
-  {
-    title: "Contacts",
-    subtitle: "ผู้ติดต่อ",
-    value: 509,
-    icon: Users,
-    color: "purple",
-  },
-  {
-    title: "Leads",
-    subtitle: "ลูกค้ามุ่งหวัง",
-    value: 640,
-    icon: UserRoundPlus,
-    color: "orange",
-  },
-  {
-    title: "Deals",
-    subtitle: "โอกาสทางการขาย",
-    value: 279,
-    icon: Handshake,
-    color: "green",
-  },
-  {
-    title: "Products",
-    subtitle: "สินค้า",
-    value: 63,
-    icon: Package,
-    color: "cyan",
-  },
-  {
-    title: "Vendors",
-    subtitle: "ผู้ขาย",
-    value: 2,
-    icon: Truck,
-    color: "pink",
-  },
-];
-
-const pipeline = [
-  {
-    stage: "ปิดการขายได้",
-    deals: 5,
-    amount: 71155,
-  },
-  {
-    stage: "การผลิตชิ้นส่วน Supplier",
-    deals: 2,
-    amount: 163710,
-  },
-];
-
-const formatMoney = (value) =>
-  new Intl.NumberFormat("th-TH", {
-    style: "currency",
-    currency: "THB",
-  }).format(value);
-
-export default function Overview() {
-  const totalAmount = pipeline.reduce(
-    (sum, item) => sum + item.amount,
-    0
-  );
-
-  const totalDeals = pipeline.reduce(
-    (sum, item) => sum + item.deals,
-    0
-  );
-
-  return (
-    <div className="crm-overview">
-      <div className="crm-section-heading">
-        <div>
-          <h2>CRM Overview</h2>
-          <p>ภาพรวมข้อมูลลูกค้าและการขาย</p>
-        </div>
-
-        <span className="crm-demo-badge">Preview Mode</span>
-      </div>
-
-      <div className="crm-kpi-grid">
-        {cards.map((card) => {
-          const Icon = card.icon;
-
-          return (
-            <article className="crm-kpi-card" key={card.title}>
-              <div className={`crm-kpi-icon ${card.color}`}>
-                <Icon size={23} />
-              </div>
-
-              <div className="crm-kpi-details">
-                <span>{card.title}</span>
-                <h3>{card.value.toLocaleString()}</h3>
-                <small>{card.subtitle}</small>
-              </div>
-            </article>
-          );
-        })}
-      </div>
-
-      <div className="crm-summary-grid">
-        <article className="crm-panel">
-          <span>Monthly Pipeline Value</span>
-          <h2>{formatMoney(totalAmount)}</h2>
-          <small>ข้อมูลเดือนธันวาคม 2026</small>
-        </article>
-
-        <article className="crm-panel">
-          <span>Monthly Deals</span>
-          <h2>{totalDeals}</h2>
-          <small>จำนวน Deals ตามวันที่ปิด</small>
-        </article>
-      </div>
-
-      <article className="crm-panel">
-        <div className="crm-section-heading">
-          <div>
-            <h2>Sales Pipeline</h2>
-            <p>สรุปมูลค่าแยกตามขั้นตอนการขาย</p>
-          </div>
-
-          <span>December 2026</span>
-        </div>
-
-        <div className="crm-pipeline">
-          {pipeline.map((item) => (
-            <div className="crm-pipeline-row" key={item.stage}>
-              <div className="crm-pipeline-label">
-                <strong>{item.stage}</strong>
-                <span>
-                  {item.deals} Deals · {formatMoney(item.amount)}
-                </span>
-              </div>
-
-              <div className="crm-progress-track">
-                <div
-                  className="crm-progress-value"
-                  style={{
-                    width: `${(item.amount / totalAmount) * 100}%`,
-                  }}
-                />
-              </div>
-            </div>
-          ))}
-        </div>
-
-        <div className="crm-table-wrapper">
-          <table className="crm-table">
-            <thead>
-              <tr>
-                <th>Stage</th>
-                <th>Deals</th>
-                <th>Amount</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {pipeline.map((item) => (
-                <tr key={item.stage}>
-                  <td>{item.stage}</td>
-                  <td>{item.deals}</td>
-                  <td>{formatMoney(item.amount)}</td>
-                </tr>
-              ))}
-            </tbody>
-
-            <tfoot>
-              <tr>
-                <td>Total</td>
-                <td>{totalDeals}</td>
-                <td>{formatMoney(totalAmount)}</td>
-              </tr>
-            </tfoot>
-          </table>
-        </div>
-      </article>
-    </div>
-  );
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { Building2, Users, UserRoundPlus, Handshake, Package, Truck, ArrowUpRight, RefreshCw } from "lucide-react";
+import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, PieChart, Pie, Cell } from "recharts";
+import crmApi from "../../../services/crmApi";
+import "./Overview.css";
+const metrics = [["leads","Leads",UserRoundPlus],["contacts","Contacts",Users],["accounts","Accounts",Building2],["deals","Deals",Handshake],["products","Products",Package],["vendors","Vendors",Truck]];
+const colors = ["#4f46e5","#0ea5e9","#14b8a6","#f59e0b","#ec4899","#94a3b8"];
+const num = n => Number(n || 0).toLocaleString("th-TH");
+const money = (n,c) => `${c || "Unknown currency"} ${Number(n || 0).toLocaleString("en-US",{maximumFractionDigits:2})}`;
+function Panel({title,subtitle,children}) { return <section className="ov-panel"><h2>{title}</h2><p>{subtitle}</p>{children}</section>; }
+export default function Overview(){
+ const [data,setData]=useState({}); const [errors,setErrors]=useState({}); const [loading,setLoading]=useState(true); const [revision,setRevision]=useState(0);
+ useEffect(()=>{let active=true; setLoading(true); setErrors({}); setData({}); const requests={overview:()=>crmApi.getOverview(),pipeline:()=>crmApi.getPipeline(),sources:()=>crmApi.getLeadSources(),statuses:()=>crmApi.getLeadStatuses(),leads:()=>crmApi.getLeads({page:1,limit:5})}; Promise.allSettled(Object.values(requests).map(fn=>Promise.resolve().then(fn))).then(results=>{if(!active)return; const next={}, failures={}; Object.keys(requests).forEach((key,i)=>{const r=results[i]; if(r.status==="fulfilled")next[key]=r.value;else failures[key]=r.reason?.message || "Unable to load data";});setData(next);setErrors(failures);setLoading(false);});return()=>{active=false;};},[revision]);
+ const pipeline=Array.isArray(data.pipeline)?data.pipeline:[]; const sources=Array.isArray(data.sources)?data.sources:[]; const statuses=Array.isArray(data.statuses)?data.statuses:[]; const leads=data.leads?.records || [];
+ const totals=pipeline.reduce((acc,r)=>{const c=r.currency_code || "Unknown";acc[c]=(acc[c]||0)+Number(r.total_amount||0);return acc;},{});
+ const state=(key,empty)=>loading?<div className="ov-empty">Loading…</div>:errors[key]?<div className="ov-empty ov-error">{errors[key]}</div>:empty?<div className="ov-empty">No records found</div>:null;
+ const sourceChart=sources.map(r=>({name:r.lead_source,value:Number(r.total_leads)}));
+ const statusChart=statuses.map(r=>({name:r.lead_status,value:Number(r.total_leads)}));
+ return <div className="ov-dashboard"><header className="ov-header"><div><span className="ov-eyebrow">SALES WORKSPACE / OVERVIEW</span><h1>Sales overview</h1><p>ภาพรวมลูกค้าและโอกาสทางการขายจากฐานข้อมูล CRM</p></div><button onClick={()=>setRevision(v=>v+1)} disabled={loading}><RefreshCw size={16}/> Refresh data</button></header>
+ <div className="ov-hero"><div><span>MONTHLY PIPELINE</span><h2>{loading?"Loading…":errors.pipeline?"Unavailable":Object.keys(totals).length?Object.entries(totals).map(([c,n])=><div key={c}>{money(n,c)}</div>):"No deals"}</h2><p>มูลค่า Deals ตามวันปิดในเดือนปัจจุบัน</p></div><div className="ov-hero-side"><span>MONTHLY DEALS</span><strong>{loading||errors.pipeline?"—":num(pipeline.reduce((n,r)=>n+Number(r.total_deals||0),0))}</strong><Link to="/sales/deals">View deals <ArrowUpRight size={15}/></Link></div></div>
+ <div className="ov-metrics">{metrics.map(([key,label,Icon],i)=><Link to={`/sales/${key}`} className="ov-metric" key={key}><div><Icon size={18} style={{color:colors[i]}}/><ArrowUpRight size={14}/></div><span>{label}</span><strong>{loading||errors.overview||data.overview?.[key]==null?"—":num(data.overview[key])}</strong></Link>)}</div>{errors.overview&&<p className="ov-error">Overview: {errors.overview}</p>}
+ <div className="ov-grid"><Panel title="Sales pipeline" subtitle="จำนวน Deals แยกตาม Stage · เดือนปัจจุบัน">{state("pipeline",!pipeline.length)||<><div className="ov-chart"><ResponsiveContainer width="100%" height="100%"><BarChart data={pipeline.map(r=>({name:`${r.stage} (${r.currency_code||"—"})`,deals:Number(r.total_deals)}))} margin={{left:0,right:10,top:10,bottom:10}}><CartesianGrid vertical={false} stroke="#edf0f5"/><XAxis dataKey="name" tick={false}/><YAxis allowDecimals={false} width={35}/><Tooltip/><Bar dataKey="deals" fill="#4f46e5" radius={[6,6,0,0]}/></BarChart></ResponsiveContainer></div><div className="ov-scroll"><table><thead><tr><th>Stage</th><th>Deals</th><th>Amount</th></tr></thead><tbody>{pipeline.map((r,i)=><tr key={i}><td>{r.stage}</td><td>{num(r.total_deals)}</td><td>{money(r.total_amount,r.currency_code)}</td></tr>)}</tbody></table></div></>}</Panel>
+ <Panel title="Lead sources" subtitle="แหล่งที่มาของลูกค้ามุ่งหวัง">{state("sources",!sources.length)||<><div className="ov-chart"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={sourceChart} dataKey="value" nameKey="name" innerRadius="55%" outerRadius="85%" paddingAngle={2}>{sourceChart.map((r,i)=><Cell key={i} fill={colors[i%colors.length]}/>)}</Pie><Tooltip/></PieChart></ResponsiveContainer></div><div className="ov-legend">{sourceChart.map((r,i)=><div key={i}><i style={{background:colors[i%colors.length]}}/><span>{r.name}</span><b>{num(r.value)}</b></div>)}</div></>}</Panel></div>
+ <div className="ov-grid"><Panel title="Recent leads" subtitle="5 รายการล่าสุดตามลำดับ ID"><Link className="ov-link" to="/sales/leads">Open leads <ArrowUpRight size={14}/></Link>{state("leads",!leads.length)||<div className="ov-scroll"><table><thead><tr><th>Name</th><th>Company</th><th>Status</th></tr></thead><tbody>{leads.map(r=><tr key={r.id}><td>{r.full_name||[r.first_name,r.last_name].filter(Boolean).join(" ")||"—"}</td><td>{r.company_name||"—"}</td><td>{r.lead_status||"—"}</td></tr>)}</tbody></table></div>}</Panel><Panel title="Lead status" subtitle="สถานะลูกค้ามุ่งหวังทั้งหมด">{state("statuses",!statuses.length)||<div className="ov-legend">{statusChart.map((r,i)=><div key={i}><i style={{background:colors[i%colors.length]}}/><span>{r.name}</span><b>{num(r.value)}</b></div>)}</div>}</Panel></div></div>;
 }

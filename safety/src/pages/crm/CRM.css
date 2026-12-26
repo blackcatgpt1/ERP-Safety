@@ -772,3 +772,39 @@
     padding: 20px;
   }
 }
+
+/* CRM Modern Workspace v1 */
+.crm-modern { --crm-primary:#4f46e5; --crm-primary-hover:#4338ca; --crm-background:#f5f7fb; --crm-border:#e4e8f0; --crm-text:#172033; --crm-muted:#64748b; }
+.crm-modern .crm-app-sidebar { background:#fff; color:var(--crm-text); border-right:1px solid var(--crm-border); padding:20px 14px 14px; }
+.crm-modern .crm-app-brand { padding:4px 5px 20px; }
+.crm-modern .crm-app-logo { background:var(--crm-primary); border-radius:13px; }
+.crm-modern .crm-brand-text h2 { color:var(--crm-text); font-size:18px; letter-spacing:-.4px; }
+.crm-modern .crm-brand-text small { color:var(--crm-muted); }
+.crm-modern .crm-collapse-button,.crm-modern .crm-sidebar-search,.crm-modern .crm-back-link { background:#f8fafc; border-color:var(--crm-border); color:#475569; }
+.crm-modern .crm-sidebar-search { margin-bottom:14px; }
+.crm-modern .crm-sidebar-search input { color:var(--crm-text); }
+.crm-modern .crm-app-menu { flex:1; min-height:0; overflow-y:auto; gap:16px; scrollbar-width:thin; }
+.crm-modern .crm-nav-group { display:grid; gap:3px; }
+.crm-modern .crm-menu-label { color:#64748b; margin:8px 10px 5px; font-size:10px; letter-spacing:1px; }
+.crm-modern .crm-app-link { color:#475569; padding:11px 12px; border-radius:9px; font-weight:500; }
+.crm-modern .crm-app-link:hover,.crm-modern .crm-collapse-button:hover,.crm-modern .crm-back-link:hover { background:#f1f5f9; color:var(--crm-text); }
+.crm-modern .crm-app-link.active { background:#eef2ff; color:#4338ca; font-weight:700; }
+.crm-modern .crm-sidebar-footer { padding-top:14px; }
+.crm-modern .crm-sidebar-version { margin-top:12px; }
+.crm-modern .crm-app-topbar { min-height:68px; }
+.crm-modern .crm-app-main { padding:clamp(16px,2.4vw,36px); }
+.crm-modern .crm-overview,.crm-modern .crm-leads,.crm-modern .crm-module-page { max-width:1600px; margin-inline:auto; }
+.crm-modern .crm-section-heading h2,.crm-modern .leads-heading h1 { font-size:clamp(23px,2vw,30px); letter-spacing:-.6px; }
+.crm-modern .crm-kpi-card,.crm-modern .crm-panel,.crm-modern .crm-empty-state { border-radius:16px; box-shadow:0 2px 8px #17203306; }
+.crm-modern .crm-kpi-card { align-items:flex-start; padding:22px; }
+.crm-modern .crm-kpi-details h3 { font-size:32px; letter-spacing:-1px; }
+.crm-modern .crm-kpi-icon { border-radius:14px; }
+.crm-modern .crm-progress-track { height:9px; background:#eef2f7; }
+.crm-modern .crm-progress-value { background:var(--crm-primary); }
+.crm-modern .crm-table th { background:#f8fafc; }
+.crm-modern .leads-toolbar,.crm-modern .leads-table-panel,.crm-modern .leads-filter-panel { border-radius:14px; border-color:var(--crm-border); box-shadow:0 2px 8px #17203306; }
+.crm-modern .leads-btn.primary { background:var(--crm-primary); border-color:var(--crm-primary); }
+.crm-modern .leads-view,.crm-modern .leads-status { background:#eef2ff; color:#4338ca; }
+.crm-modern :is(button,a,input,select):focus-visible { outline:2px solid var(--crm-primary); outline-offset:3px; }
+@media(max-width:900px) { .crm-modern .crm-app-sidebar { padding:14px 8px; } .crm-modern .crm-app-brand { padding:4px 0 16px; } .crm-modern .crm-app-link { padding:10px 6px; } }
+@media(max-width:600px) { .crm-modern .crm-app-topbar { padding:10px; gap:5px; } .crm-modern .crm-kpi-card,.crm-modern .crm-panel { padding:16px; } .crm-modern .crm-app-sidebar { padding:12px 5px; } }
